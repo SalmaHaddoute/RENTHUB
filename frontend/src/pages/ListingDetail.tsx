@@ -46,7 +46,7 @@ type Listing = {
   availability?: { minDays?: number; maxDays?: number };
   rating?: number;
   reviewCount?: number;
-  owner?: { _id?: string; firstName: string; lastName: string; email: string };
+  owner?: { _id?: string; firstName: string; lastName: string; email: string; phoneNumber?: string };
 };
 
 const ListingDetail = () => {
@@ -58,11 +58,14 @@ const ListingDetail = () => {
   const [currentImage, setCurrentImage] = useState(0);
   const [isFavorite, setIsFavorite] = useState(false);
   const [selectedDates, setSelectedDates] = useState<Date[] | undefined>();
+  const [showOwnerDialog, setShowOwnerDialog] = useState(false);
   const { toast } = useToast();
 
   // Get reservations for this listing
   const listingReservations = listing ? getReservationsByListing(listing._id) : [];
   const activeReservation = listingReservations.find(r => r.status === 'confirmed');
+  const pendingReservation = listingReservations.find(r => r.status === 'pending');
+  const approvedReservation = listingReservations.find(r => r.status === 'approved');
 
   // Check if listing is favorite
   useEffect(() => {
@@ -511,6 +514,102 @@ const ListingDetail = () => {
                     </Badge>
                   </div>
                 </div>
+              ) : approvedReservation ? (
+                <>
+                  {/* Reservation Approved Card */}
+                  <div className="bg-card rounded-2xl border border-border p-6">
+                    <div className="mb-6">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="text-lg font-semibold">Réservation approuvée</h3>
+                        <div className="text-right">
+                          <div className="text-2xl font-bold text-primary">
+                            {listing?.price}€
+                          </div>
+                          <div className="text-sm text-muted-foreground">par jour</div>
+                        </div>
+                      </div>
+                      <div className="bg-green-50 border border-green-200 rounded-lg p-3 mb-4">
+                        <p className="text-sm text-green-800">
+                          Votre réservation a été approuvée par le loueur !
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Price Breakdown */}
+                  <div className="space-y-3 mb-6">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">
+                        {(listing?.price || 0)}€ x {approvedReservation.totalDays || 1} jour(s)
+                      </span>
+                      <span className="font-semibold">{approvedReservation.totalPrice || totalPrice}€</span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between font-semibold text-lg">
+                      <span>Total</span>
+                      <span className="text-primary">{approvedReservation.totalPrice || totalPrice}€</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground text-center pt-2">
+                      Paiement en espèces lors de la récupération
+                    </p>
+                  </div>
+
+                  <Button
+                    size="lg"
+                    className="w-full"
+                    onClick={() => setShowOwnerDialog(true)}
+                  >
+                    Contacter le loueur
+                  </Button>
+                </>
+              ) : pendingReservation ? (
+                <>
+                  {/* Pending Reservation Card */}
+                  <div className="bg-card rounded-2xl border border-border p-6">
+                    <div className="mb-6">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="text-lg font-semibold">Réservation en attente</h3>
+                        <div className="text-right">
+                          <div className="text-2xl font-bold text-primary">
+                            {listing?.price}€
+                          </div>
+                          <div className="text-sm text-muted-foreground">par jour</div>
+                        </div>
+                      </div>
+                      <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
+                        <p className="text-sm text-yellow-800">
+                          Votre réservation est en attente de validation par le loueur.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Price Breakdown */}
+                  <div className="space-y-3 mb-6">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">
+                        {(listing?.price || 0)}€ x {pendingReservation.totalDays || 1} jour(s)
+                      </span>
+                      <span className="font-semibold">{pendingReservation.totalPrice || totalPrice}€</span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between font-semibold text-lg">
+                      <span>Total</span>
+                      <span className="text-primary">{pendingReservation.totalPrice || totalPrice}€</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground text-center pt-2">
+                      Paiement en espèces lors de la récupération
+                    </p>
+                  </div>
+
+                  <Button
+                    size="lg"
+                    className="w-full"
+                    disabled
+                  >
+                    En attente de validation
+                  </Button>
+                </>
               ) : (
                 <>
                   {/* Reservation Card */}
@@ -642,6 +741,93 @@ const ListingDetail = () => {
       </main>
 
       <Footer />
+
+      {/* Owner Contact Dialog */}
+      <Dialog open={showOwnerDialog} onOpenChange={setShowOwnerDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Contacter le loueur</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {/* Owner Info */}
+            <div className="flex items-center gap-4 p-4 bg-muted/50 rounded-lg">
+              <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center">
+                <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center text-white font-semibold">
+                  {listing?.owner?.firstName?.[0]}{listing?.owner?.lastName?.[0]}
+                </div>
+              </div>
+              <div>
+                <h3 className="font-semibold text-lg">
+                  {listing?.owner?.firstName} {listing?.owner?.lastName}
+                </h3>
+                <p className="text-sm text-muted-foreground">
+                  Propriétaire de l'objet
+                </p>
+              </div>
+            </div>
+
+            {/* Contact Information */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 p-3 bg-accent/50 rounded-lg">
+                <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                  <Phone className="w-4 h-4 text-primary" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Téléphone</p>
+                  <p className="font-medium">
+                    {listing?.owner?.phoneNumber || "Non disponible"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 p-3 bg-accent/50 rounded-lg">
+                <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
+                  <span className="text-primary text-sm font-medium">@</span>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">Email</p>
+                  <p className="font-medium text-sm">
+                    {listing?.owner?.email}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="flex gap-3 pt-4">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => {
+                  window.location.href = `mailto:${listing?.owner?.email}`;
+                }}
+              >
+                Envoyer un email
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={() => {
+                  if (listing?.owner?.phoneNumber) {
+                    window.location.href = `tel:${listing?.owner?.phoneNumber}`;
+                  } else {
+                    toast({
+                      title: "Téléphone non disponible",
+                      description: "Le loueur n'a pas partagé son numéro de téléphone.",
+                      variant: "destructive",
+                    });
+                  }
+                }}
+              >
+                Appeler
+              </Button>
+            </div>
+
+            <p className="text-xs text-muted-foreground text-center">
+              Vous pouvez contacter le loueur pour finaliser les détails de la réservation.
+            </p>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

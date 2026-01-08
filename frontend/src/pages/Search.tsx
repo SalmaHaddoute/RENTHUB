@@ -30,6 +30,9 @@ import {
   ChevronRight,
   Euro,
 } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { apiClient } from "@/api";
+import { useToast } from "@/hooks/use-toast";
 
 type Listing = {
   _id: string;
@@ -86,6 +89,8 @@ const categoriesList = themes.map(t => t.name);
 import { useSearchParams } from "react-router-dom";
 
 const Search = () => {
+  const { user } = useAuth();
+  const { toast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get("q") || "";
   const initialLocation = searchParams.get("l") || "";
@@ -122,6 +127,7 @@ const Search = () => {
   const [selectedCategories, setSelectedCategories] = useState<string[]>(
     initialCategory ? [initialCategory] : []
   );
+  const [favorites, setFavorites] = useState<Set<string>>(new Set());
 
   const ITEMS_PER_PAGE = 6;
   const [currentPage, setCurrentPage] = useState(1);
@@ -175,12 +181,61 @@ const Search = () => {
     setSearchParams(newParams);
     setCurrentPage(1); // Reset page on category change
   };
-  const [favorites, setFavorites] = useState<string[]>([]);
 
-  const toggleFavorite = (id: string) => {
-    setFavorites((prev) =>
-      prev.includes(id) ? prev.filter((fav) => fav !== id) : [...prev, id]
-    );
+  // Load user favorites
+  useEffect(() => {
+    const loadFavorites = async () => {
+      if (user) {
+        try {
+          const userFavorites = await apiClient.getFavorites();
+          const favoritesSet = new Set(userFavorites.map((fav: { _id: string }) => fav._id));
+          setFavorites(favoritesSet);
+        } catch (error) {
+          console.error('Error loading favorites:', error);
+        }
+      }
+    };
+    loadFavorites();
+  }, [user]);
+
+  const toggleFavorite = async (id: string) => {
+    if (!user) {
+      toast({
+        title: "Erreur",
+        description: "Vous devez être connecté pour ajouter aux favoris.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const response = await apiClient.toggleFavorite(id);
+      
+      // Update local favorites state
+      setFavorites(prev => {
+        const newFavorites = new Set(prev);
+        if (response.isFavorite) {
+          newFavorites.add(id);
+        } else {
+          newFavorites.delete(id);
+        }
+        return newFavorites;
+      });
+
+      toast({
+        title: response.isFavorite ? "Ajouté aux favoris" : "Retiré des favoris",
+        description: response.isFavorite 
+          ? "L'annonce a été ajoutée à vos favoris." 
+          : "L'annonce a été retirée de vos favoris.",
+      });
+    } catch (error) {
+      console.error('Error toggling favorite:', error);
+      toast({
+        title: "Erreur",
+        description: "Une erreur est survenue.",
+        variant: "destructive",
+      });
+    }
   };
 
   const toggleCategory = (category: string) => {
@@ -479,14 +534,14 @@ const Search = () => {
                         toggleFavorite(listing._id);
                       }}
                       className={`absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center transition-all ${
-                        favorites.includes(listing._id)
+                        favorites.has(listing._id)
                           ? "bg-secondary text-secondary-foreground"
                           : "bg-card/80 backdrop-blur-sm text-foreground hover:bg-card"
                       }`}
                     >
                       <Heart
                         className={`w-5 h-5 ${
-                          favorites.includes(listing._id) ? "fill-current" : ""
+                          favorites.has(listing._id) ? "fill-current" : ""
                         }`}
                       />
                     </button>

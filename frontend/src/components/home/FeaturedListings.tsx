@@ -2,6 +2,9 @@ import { Link } from "react-router-dom";
 import { Heart, Star, MapPin, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { apiClient } from "@/api";
+import { useToast } from "@/hooks/use-toast";
 
 type Listing = {
   _id: string;
@@ -15,6 +18,9 @@ type Listing = {
 
 const FeaturedListings = () => {
   const [listings, setListings] = useState<Listing[]>([]);
+  const [favorites, setFavorites] = useState<Set<string>>(new Set());
+  const { user } = useAuth();
+  const { toast } = useToast();
 
   useEffect(() => {
     const fetchListings = async () => {
@@ -30,6 +36,64 @@ const FeaturedListings = () => {
     };
     fetchListings();
   }, []);
+
+  // Load user favorites
+  useEffect(() => {
+    const loadFavorites = async () => {
+      if (user) {
+        try {
+          const userFavorites = await apiClient.getFavorites();
+          const favoritesSet = new Set(userFavorites.map((fav: { _id: string }) => fav._id));
+          setFavorites(favoritesSet);
+        } catch (error) {
+          console.error('Error loading favorites:', error);
+        }
+      }
+    };
+    loadFavorites();
+  }, [user]);
+
+  const handleToggleFavorite = async (e: React.MouseEvent, listingId: string) => {
+    e.preventDefault();
+    
+    if (!user) {
+      toast({
+        title: "Erreur",
+        description: "Vous devez être connecté pour ajouter aux favoris.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const response = await apiClient.toggleFavorite(listingId);
+      
+      // Update local favorites state
+      setFavorites(prev => {
+        const newFavorites = new Set(prev);
+        if (response.isFavorite) {
+          newFavorites.add(listingId);
+        } else {
+          newFavorites.delete(listingId);
+        }
+        return newFavorites;
+      });
+
+      toast({
+        title: response.isFavorite ? "Ajouté aux favoris" : "Retiré des favoris",
+        description: response.isFavorite 
+          ? "L'annonce a été ajoutée à vos favoris." 
+          : "L'annonce a été retirée de vos favoris.",
+      });
+    } catch (error) {
+      console.error('Error toggling favorite:', error);
+      toast({
+        title: "Erreur",
+        description: "Une erreur est survenue.",
+        variant: "destructive",
+      });
+    }
+  };
 
   return (
     <section className="py-20 lg:py-28 bg-muted/30">
@@ -78,12 +142,15 @@ const FeaturedListings = () => {
                 {/* Favorite Button */}
                 <button 
                   className="absolute top-3 right-3 w-9 h-9 bg-card/90 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-card transition-colors"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    // Toggle favorite
-                  }}
+                  onClick={(e) => handleToggleFavorite(e, listing._id)}
                 >
-                  <Heart className="w-4 h-4 text-foreground" />
+                  <Heart 
+                    className={`w-4 h-4 ${
+                      favorites.has(listing._id) 
+                        ? "fill-primary text-primary" 
+                        : "text-foreground"
+                    }`} 
+                  />
                 </button>
               </div>
 
