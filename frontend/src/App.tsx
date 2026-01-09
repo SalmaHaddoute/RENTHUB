@@ -38,12 +38,15 @@ import MyListings from "./pages/MyListings";
 import Profile from "./pages/Profile";
 import HowItWorks from "./pages/HowItWorks";
 import Categories from "./pages/Categories";
+import Reviews from "./pages/Reviews";
 
 import AdminDashboard from "./pages/AdminDashboard";
 import AdminListings from "./pages/AdminListings";
 import AdminUsers from "./pages/AdminUsers";
 import AdminReservations from "./pages/AdminReservations";
 import AdminAnalytics from "./pages/AdminAnalytics";
+import AdminReviews from "./pages/AdminReviews";
+import Reclamations from "./pages/Reclamations";
 import LoueurDashboard from "./pages/LoueurDashboard";
 import SelectRole from "./pages/SelectRole";
 import NotFound from "./pages/NotFound";
@@ -162,6 +165,14 @@ const App = () => (
               }
             />
             <Route
+              path="/reviews"
+              element={
+                <RequireRole allowed={["locataire"]}>
+                  <Reviews />
+                </RequireRole>
+              }
+            />
+            <Route
               path="/mes-annonces"
               element={
                 <RequireRole allowed={["loueur", "admin"]}>
@@ -217,6 +228,22 @@ const App = () => (
               element={
                 <RequireRole allowed={["admin"]}>
                   <AdminAnalytics />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/admin/reviews"
+              element={
+                <RequireRole allowed={["admin"]}>
+                  <AdminReviews />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/reclamations"
+              element={
+                <RequireRole allowed={["locataire"]}>
+                  <Reclamations />
                 </RequireRole>
               }
             />

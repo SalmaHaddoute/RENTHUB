@@ -16,6 +16,9 @@ import {
   Users,
   BarChart3,
   Calendar,
+  Star,
+  MessageSquare,
+  Flag,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -49,7 +52,8 @@ const Header = () => {
       { href: "/admin/annonces", label: "Annonces", icon: Package },
       { href: "/admin/utilisateurs", label: "Utilisateurs", icon: Users },
       { href: "/admin/reservations", label: "Réservations", icon: Calendar },
-      { href: "/admin/analyses", label: "Analyses", icon: BarChart3 }
+      { href: "/admin/analyses", label: "Analyses", icon: BarChart3 },
+      { href: "/admin/reviews", label: "Reviews", icon: MessageSquare }
     );
   } else if (role === "locataire") {
     // For locataire: Show Parcourir in main nav
@@ -63,10 +67,12 @@ const Header = () => {
   const userLinks = [];
   
   if (role === "locataire") {
-    // For locataire: Favoris and Mes locations
+    // For locataire: Favoris, Mes locations, and Reviews
     userLinks.push(
       { href: "/favoris", label: "Mes favoris", icon: Heart },
-      { href: "/mes-locations", label: "Mes locations", icon: Package }
+      { href: "/mes-locations", label: "Mes locations", icon: Package },
+      { href: "/reviews", label: "Reviews", icon: Star },
+      { href: "/reclamations", label: "Réclamations", icon: Flag }
     );
   }
   // Admin has no userLinks

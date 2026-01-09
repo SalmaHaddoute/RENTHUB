@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +21,8 @@ const LoueurDashboard = () => {
   const { user } = useAuth();
   const { getReservationsByOwner } = useReservations();
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "confirmed">("all");
+  const [listings, setListings] = useState([]);
+  const [listingsLoading, setListingsLoading] = useState(true);
 
   const allReservations = user ? getReservationsByOwner(user.id) : [];
   const pendingReservations = allReservations.filter((r) => r.status === "pending");
@@ -38,6 +40,25 @@ const LoueurDashboard = () => {
 
   const totalRevenue = confirmedReservations.reduce((sum, r) => sum + r.totalPrice, 0);
 
+  // Fetch user's listings
+  useEffect(() => {
+    const fetchListings = async () => {
+      if (!user) return;
+      
+      try {
+        const response = await apiClient.getListings();
+        setListings(response.filter(l => l.owner?._id === user?.id) || []);
+      } catch (error) {
+        console.error('Error fetching listings:', error);
+        setListings([]);
+      } finally {
+        setListingsLoading(false);
+      }
+    };
+
+    fetchListings();
+  }, [user]);
+
   const handleConfirmReservation = async (reservationId: string) => {
     try {
       await apiClient.updateReservation(reservationId, { status: 'confirmed' });
@@ -47,7 +68,19 @@ const LoueurDashboard = () => {
       console.error('Error confirming reservation:', error);
     }
   };
-  const activeListings = 4; // Mock data
+
+  const handleDeleteListing = async (listingId: string) => {
+    if (window.confirm('Êtes-vous sûr de vouloir supprimer cette annonce ?')) {
+      try {
+        await apiClient.deleteListing(listingId);
+        setListings(prev => prev.filter(l => l._id !== listingId));
+      } catch (error) {
+        console.error('Error deleting listing:', error);
+      }
+    }
+  };
+
+  const activeListings = listings.filter(l => l.isActive !== false).length;
   const averageRating = 4.9; // Mock data
 
   // Chart data - Revenue over last 6 months
@@ -400,6 +433,110 @@ const LoueurDashboard = () => {
             </CardContent>
           </Card>
         </div>
+
+        {/* Listings Section */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <Package className="w-5 h-5" />
+                Mes annonces
+              </CardTitle>
+              <Link to="/publier">
+                <Button size="sm" className="gap-2">
+                  <Package className="w-4 h-4" />
+                  Nouvelle annonce
+                </Button>
+              </Link>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {listingsLoading ? (
+              <div className="text-center py-12">
+                <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+                <p className="text-muted-foreground">Chargement des annonces...</p>
+              </div>
+            ) : listings.length === 0 ? (
+              <div className="text-center py-12">
+                <Package className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                <h3 className="text-lg font-semibold mb-2">Aucune annonce</h3>
+                <p className="text-muted-foreground">
+                  Vous n'avez pas encore publié d'annonce.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {listings.map((listing) => (
+                  <Card key={listing._id} className="overflow-hidden hover:shadow-lg transition-shadow">
+                    <div className="aspect-video bg-muted relative">
+                      {listing.images && listing.images.length > 0 ? (
+                        <img
+                          src={listing.images[0]}
+                          alt={listing.title}
+                          className="w-full h-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.src = 'https://images.unsplash.com/photo-1566073741259-4a960f0e0f3?w=400&h=300&fit=crop';
+                        }}
+                      />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center">
+                          <Package className="w-12 h-12 text-primary/30" />
+                        </div>
+                      )}
+                      <div className="absolute top-2 right-2">
+                        <Badge className={listing.isActive !== false ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-800"}>
+                          {listing.isActive !== false ? "Active" : "Inactive"}
+                        </Badge>
+                      </div>
+                    </div>
+                    <CardContent className="p-4">
+                      <h3 className="font-semibold text-lg mb-2 line-clamp-1">{listing.title}</h3>
+                      <p className="text-muted-foreground text-sm mb-3 line-clamp-2">{listing.description}</p>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <MapPin className="w-4 h-4 text-muted-foreground" />
+                          <span className="text-sm text-muted-foreground">{listing.location}</span>
+                        </div>
+                        <div className="text-lg font-bold text-primary">
+                          {listing.price}€
+                          <span className="text-sm text-muted-foreground">/mois</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between mt-4 pt-3 border-t">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="secondary" className="text-xs">
+                            {listing.category}
+                          </Badge>
+                          {listing.rating && (
+                            <div className="flex items-center gap-1">
+                              <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                              <span className="text-sm font-medium">{listing.rating.toFixed(1)}</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex gap-2">
+                          <Link to={`/annonces/${listing._id}/edit`}>
+                            <Button size="sm" variant="outline" className="text-blue-600 hover:text-blue-700">
+                              Modifier
+                            </Button>
+                          </Link>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-red-600 hover:text-red-700"
+                            onClick={() => handleDeleteListing(listing._id)}
+                          >
+                            Supprimer
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </main>
       <Footer />
     </div>

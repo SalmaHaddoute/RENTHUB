@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect, useCallback } from "react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import "@/styles/animations.css";
 import {
   Users,
   Package,
@@ -18,9 +19,19 @@ import {
   Euro,
   Phone,
   BarChart3,
+  Star,
+  MessageSquare,
+  Trash2,
+  Reply,
+  ThumbsUp,
+  Edit,
+  Filter,
 } from "lucide-react";
 import { useReservations, type ReservationStatus } from "@/contexts/ReservationContext";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
+import { apiClient, type Review } from "@/api";
+import { Link } from "react-router-dom";
 import {
   ChartContainer,
   ChartTooltip,
@@ -29,9 +40,15 @@ import {
 import { LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid } from "recharts";
 
 const AdminDashboard = () => {
-  const { reservations, updateReservationStatus } = useReservations();
+  const { reservations, updateReservationStatus, canSeePhone } = useReservations();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected">("all");
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewFilter, setReviewFilter] = useState<"all" | "pending" | "approved" | "rejected" | "reported">("all");
+  const [listings, setListings] = useState([]);
+  const [listingsLoading, setListingsLoading] = useState(true);
 
   const pendingReservations = reservations.filter((r) => r.status === "pending");
   const approvedReservations = reservations.filter((r) => r.status === "approved");
@@ -42,6 +59,25 @@ const AdminDashboard = () => {
     filter === "all"
       ? reservations
       : reservations.filter((r) => r.status === filter);
+
+  // Fetch listings
+  useEffect(() => {
+    const fetchListings = async () => {
+      if (!user) return;
+      
+      try {
+        const response = await apiClient.getListings();
+        setListings(response.filter(l => l.owner?._id === user?.id) || []);
+      } catch (error) {
+        console.error('Error fetching listings:', error);
+        setListings([]);
+      } finally {
+        setListingsLoading(false);
+      }
+    };
+
+    fetchListings();
+  }, [user]);
 
   // Dynamic chart data - last 6 months based on reservations
   const reservationsData = useMemo(() => {
@@ -100,6 +136,124 @@ const AdminDashboard = () => {
           ? "Le locataire peut maintenant voir le numéro de téléphone."
           : "La réservation a été rejetée.",
     });
+  };
+
+  // Mettez à jour le fetchReviews pour gérer tous les filtres
+  const fetchReviews = useCallback(async () => {
+    try {
+      setReviewsLoading(true);
+      const params: {
+        page: number;
+        limit: number;
+        status?: string;
+      } = {
+        page: 1,
+        limit: 50,
+      };
+
+      if (reviewFilter === "pending") {
+        params.status = "pending";
+      } else if (reviewFilter === "approved") {
+        params.status = "approved";
+      } else if (reviewFilter === "rejected") {
+        params.status = "rejected";
+      } else if (reviewFilter === "reported") {
+        params.status = "reported";
+      }
+      // Pour "all", pas besoin de paramètre status
+
+      const response = await apiClient.getAllReviewsForAdmin(params);
+      setReviews(response.reviews || []);
+    } catch (error) {
+      console.error("Error fetching reviews:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de charger les reviews.",
+        variant: "destructive",
+      });
+    } finally {
+      setReviewsLoading(false);
+    }
+  }, [reviewFilter, toast]);
+
+  useEffect(() => {
+    fetchReviews();
+  }, [fetchReviews]);
+
+  const handleApproveReview = async (reviewId: string) => {
+    try {
+      await apiClient.approveReview(reviewId);
+      toast({
+        title: "Review approuvée",
+        description: "La review est maintenant visible publiquement.",
+      });
+      fetchReviews();
+    } catch (error) {
+      console.error("Error approving review:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible d'approuver la review.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleRejectReview = async (reviewId: string) => {
+    try {
+      await apiClient.rejectReview(reviewId);
+      toast({
+        title: "Review rejetée",
+        description: "La review a été rejetée.",
+      });
+      fetchReviews();
+    } catch (error) {
+      console.error("Error rejecting review:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de rejeter la review.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDeleteReview = async (reviewId: string) => {
+    if (!confirm("Êtes-vous sûr de vouloir supprimer cette review ?")) {
+      return;
+    }
+
+    try {
+      await apiClient.deleteReview(reviewId);
+      toast({
+        title: "Review supprimée",
+        description: "La review a été supprimée avec succès.",
+      });
+      fetchReviews();
+    } catch (error) {
+      console.error("Error deleting review:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de supprimer la review.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleReplyToReview = async (reviewId: string, replyText: string) => {
+    try {
+      await apiClient.replyToReview(reviewId, replyText);
+      toast({
+        title: "Réponse envoyée",
+        description: "Votre réponse a été ajoutée à la review.",
+      });
+      fetchReviews();
+    } catch (error) {
+      console.error("Error replying to review:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible d'envoyer la réponse.",
+        variant: "destructive",
+      });
+    }
   };
 
   const stats = [
@@ -188,251 +342,481 @@ const AdminDashboard = () => {
           })}
         </div>
 
-        {/* Charts Section */}
-        <div className="grid lg:grid-cols-2 gap-6 mb-8">
-          {/* Reservations Trend Chart */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                  <TrendingUp className="w-5 h-5 text-primary" />
-                  Évolution des réservations
-                </CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent>
+        {/* Revenue Chart */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Évolution des Revenus</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ChartContainer config={chartConfig}>
+              <LineChart data={reservationsData}>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+                <XAxis dataKey="month" />
+                <YAxis />
+                <ChartTooltip
+                  content={({ active, payload, label }) => {
+                    if (active && payload && payload.length) {
+                      return (
+                        <ChartTooltipContent>
+                          <p className="font-medium">{label}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {payload.map((entry: any, index: number) => (
+                              <p key={index} className="capitalize">
+                                {entry.name}: {entry.value}
+                              </p>
+                            ))}
+                          </p>
+                        </ChartTooltipContent>
+                      );
+                    }
+                    return null;
+                  }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="pending"
+                  stroke="hsl(45, 93%, 47%)"
+                  strokeWidth={2}
+                  dot={{ fill: "hsl(45, 93%, 47%)" }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="approved"
+                  stroke="hsl(142, 76%, 36%)"
+                  strokeWidth={2}
+                  dot={{ fill: "hsl(142, 76%, 36%)" }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="rejected"
+                  stroke="hsl(0, 84%, 60%)"
+                  strokeWidth={2}
+                  dot={{ fill: "hsl(0, 84%, 60%)" }}
+                />
+              </LineChart>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+
+        {/* Reservations by Status Chart */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Réservations par Statut</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {statusData.length > 0 ? (
               <ChartContainer config={chartConfig}>
-                <LineChart data={reservationsData}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                  <XAxis 
-                    dataKey="month" 
-                    className="text-xs"
-                    tick={{ fill: "hsl(var(--muted-foreground))" }}
+                <PieChart>
+                  <Pie
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    outerRadius={80}
+                    fill="#8884d8"
+                    label
+                  >
+                    {statusData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <ChartTooltip
+                    content={({ active, payload }) => {
+                      if (active && payload && payload.length) {
+                        return (
+                          <ChartTooltipContent>
+                            <p className="font-medium">{payload[0].name}</p>
+                            <p className="text-sm text-muted-foreground">
+                              {payload[0].value} réservations
+                            </p>
+                          </ChartTooltipContent>
+                        );
+                      }
+                      return null;
+                    }}
                   />
-                  <YAxis 
-                    className="text-xs"
-                    tick={{ fill: "hsl(var(--muted-foreground))" }}
-                  />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Line 
-                    type="monotone" 
-                    dataKey="pending" 
-                    stroke="hsl(45, 93%, 47%)" 
-                    strokeWidth={2}
-                    dot={{ fill: "hsl(45, 93%, 47%)", r: 4 }}
-                    activeDot={{ r: 6 }}
-                  />
-                  <Line 
-                    type="monotone" 
-                    dataKey="approved" 
-                    stroke="hsl(142, 76%, 36%)" 
-                    strokeWidth={2}
-                    dot={{ fill: "hsl(142, 76%, 36%)", r: 4 }}
-                    activeDot={{ r: 6 }}
-                  />
-                  <Line 
-                    type="monotone" 
-                    dataKey="rejected" 
-                    stroke="hsl(0, 84%, 60%)" 
-                    strokeWidth={2}
-                    dot={{ fill: "hsl(0, 84%, 60%)", r: 4 }}
-                    activeDot={{ r: 6 }}
-                  />
-                </LineChart>
+                </PieChart>
               </ChartContainer>
-            </CardContent>
-          </Card>
-
-          {/* Reservations by Status Chart */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                  <BarChart3 className="w-5 h-5 text-primary" />
-                  Réservations par statut
-                </CardTitle>
+            ) : (
+              <div className="text-center py-12">
+                <Package className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                <p className="text-muted-foreground">Aucune donnée disponible</p>
               </div>
-            </CardHeader>
-            <CardContent>
-              {statusData.length > 0 ? (
-                <ChartContainer config={chartConfig}>
-                  <PieChart>
-                    <Pie
-                      data={statusData}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                      outerRadius={80}
-                      fill="#8884d8"
-                      dataKey="value"
-                    >
-                      {statusData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                  </PieChart>
-                </ChartContainer>
-              ) : (
-                <div className="text-center py-12">
-                  <BarChart3 className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground">Aucune donnée disponible</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Filters */}
-        <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
-          <button
-            onClick={() => setFilter("all")}
-            className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-              filter === "all"
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted/50 text-muted-foreground hover:bg-muted"
-            }`}
-          >
-            Toutes ({reservations.length})
-          </button>
-          <button
-            onClick={() => setFilter("pending")}
-            className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-              filter === "pending"
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted/50 text-muted-foreground hover:bg-muted"
-            }`}
-          >
-            En attente ({pendingReservations.length})
-          </button>
-          <button
-            onClick={() => setFilter("approved")}
-            className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-              filter === "approved"
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted/50 text-muted-foreground hover:bg-muted"
-            }`}
-          >
-            Approuvées ({approvedReservations.length})
-          </button>
-          <button
-            onClick={() => setFilter("rejected")}
-            className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
-              filter === "rejected"
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted/50 text-muted-foreground hover:bg-muted"
-            }`}
-          >
-            Rejetées ({rejectedReservations.length})
-          </button>
-        </div>
+            )}
+          </CardContent>
+        </Card>
 
         {/* Reservations List */}
         <Card>
           <CardHeader>
-            <CardTitle>Réservations</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              Réservations
+              <div className="flex items-center gap-2 ml-auto">
+                <Button
+                  variant={filter === "all" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setFilter("all")}
+                >
+                  Toutes
+                </Button>
+                <Button
+                  variant={filter === "pending" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setFilter("pending")}
+                >
+                  En attente
+                </Button>
+                <Button
+                  variant={filter === "approved" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setFilter("approved")}
+                >
+                  Approuvées
+                </Button>
+                <Button
+                  variant={filter === "rejected" ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setFilter("rejected")}
+                >
+                  Rejetées
+                </Button>
+              </div>
+            </CardTitle>
           </CardHeader>
           <CardContent>
             {filteredReservations.length === 0 ? (
               <div className="text-center py-12">
-                <Package className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                <Calendar className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                <h3 className="text-lg font-semibold mb-2">Aucune réservation</h3>
                 <p className="text-muted-foreground">
-                  Aucune réservation {filter !== "all" && `avec le statut "${filter}"`}
+                  {filter === "all" && "Aucune réservation trouvée"}
+                  {filter === "pending" && "Aucune réservation en attente"}
+                  {filter === "approved" && "Aucune réservation approuvée"}
+                  {filter === "rejected" && "Aucune réservation rejetée"}
                 </p>
               </div>
             ) : (
               <div className="space-y-4">
-                {filteredReservations.map((reservation) => {
-                  const statusConfig = getStatusConfig(reservation.status);
-                  const StatusIcon = statusConfig.icon;
-
-                  return (
-                    <div
-                      key={reservation._id}
-                      className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 border border-border rounded-xl hover:bg-accent/50 transition-colors"
-                    >
-                      <div className="flex-1 space-y-2">
+                {filteredReservations.map((reservation) => (
+                  <Card key={reservation._id} className="p-4">
+                    <div className="flex items-start justify-between mb-3">
+                      <div>
                         <div className="flex items-center gap-3">
                           <Avatar className="w-10 h-10">
                             <AvatarFallback className="bg-primary/10 text-primary font-semibold">
-                              {reservation.renter?.firstName?.[0] || reservation.renter?.lastName?.[0] || 'U'}
+                              {reservation.user?.firstName?.[0]}{reservation.user?.lastName?.[0]}
                             </AvatarFallback>
                           </Avatar>
                           <div>
                             <p className="font-semibold">
-                              {reservation.listing?.title || 'Annonce inconnue'}
+                              {reservation.user?.firstName} {reservation.user?.lastName}
                             </p>
-                            <p className="text-sm text-muted-foreground">
-                              Par {`${reservation.renter?.firstName || ''} ${reservation.renter?.lastName || ''}`.trim() || 'Utilisateur inconnu'}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground ml-13">
-                          <div className="flex items-center gap-1">
-                            <Calendar className="w-4 h-4" />
-                            <span>
-                              {new Date(reservation.startDate).toLocaleDateString("fr-FR")} -{" "}
-                              {new Date(reservation.endDate).toLocaleDateString("fr-FR")}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <Euro className="w-4 h-4" />
-                            <span>{reservation.totalPrice}€</span>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-4 text-sm ml-13 mt-2">
-                          <div className="flex items-center gap-2 px-3 py-1.5 bg-muted/50 rounded-lg">
-                            <Phone className="w-4 h-4 text-muted-foreground" />
-                            <div>
-                              <p className="text-xs text-muted-foreground">Propriétaire</p>
-                              <p className="font-semibold text-foreground">{'Non disponible'}</p>
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                              <MapPin className="w-4 h-4" />
+                              <span>{reservation.location}</span>
+                              <span className="text-xs text-muted-foreground">•</span>
+                              <span>{new Date(reservation.startDate).toLocaleDateString('fr-FR')}</span>
                             </div>
-                          </div>
-                          <div className="flex items-center gap-2 px-3 py-1.5 bg-muted/50 rounded-lg">
-                            <Phone className="w-4 h-4 text-muted-foreground" />
-                            <div>
-                              <p className="text-xs text-muted-foreground">Locataire</p>
-                              <p className="font-semibold text-foreground">{reservation.renter?.phoneNumber || "Non renseigné"}</p>
+                            <div className="flex items-center gap-2 text-sm">
+                              <Badge className={getStatusConfig(reservation.status).color}>
+                                {getStatusConfig(reservation.status).label}
+                              </Badge>
+                              {canSeePhone && (
+                                <>
+                                  <Phone className="w-4 h-4" />
+                                  <span>{reservation.phone}</span>
+                                </>
+                              )}
                             </div>
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <Badge className={statusConfig.color}>
-                          <StatusIcon className="w-3 h-3 mr-1" />
-                          {statusConfig.label}
+                      <div className="flex items-center gap-2">
+                        <Badge variant="secondary" className="text-xs">
+                          {reservation.propertyType}
                         </Badge>
-                        {reservation.status === "pending" && (
-                          <div className="flex gap-2">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="text-green-600 hover:text-green-700 hover:bg-green-50"
-                              onClick={() =>
-                                handleStatusUpdate(reservation._id, "approved")
-                              }
-                            >
-                              <CheckCircle className="w-4 h-4 mr-1" />
-                              Approuver
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                              onClick={() =>
-                                handleStatusUpdate(reservation._id, "rejected")
-                              }
-                            >
-                              <XCircle className="w-4 h-4 mr-1" />
-                              Rejeter
-                            </Button>
+                        <span className="text-lg font-bold text-primary">
+                          {reservation.price}€
+                          <span className="text-sm text-muted-foreground">/nuit</span>
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 mt-4">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleStatusUpdate(reservation._id, "approved")}
+                        disabled={reservation.status === "approved"}
+                      >
+                        <CheckCircle className="w-4 h-4 mr-1" />
+                        Accepter
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleStatusUpdate(reservation._id, "rejected")}
+                        disabled={reservation.status === "rejected"}
+                      >
+                        <XCircle className="w-4 h-4 mr-1" />
+                        Rejeter
+                      </Button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Reviews Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <span>Gestion des Reviews</span>
+              <Filter className="w-4 h-4" />
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">
+              Modérez les reviews des utilisateurs et gérez les signalements.
+            </p>
+            <div className="flex flex-wrap items-center gap-2 mt-4">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium">Filtres:</span>
+              </div>
+              <Button
+                variant={reviewFilter === "all" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setReviewFilter("all")}
+              >
+                Toutes
+              </Button>
+              <Button
+                variant={reviewFilter === "pending" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setReviewFilter("pending")}
+              >
+                En attente
+              </Button>
+              <Button
+                variant={reviewFilter === "approved" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setReviewFilter("approved")}
+              >
+                Approuvées
+              </Button>
+              <Button
+                variant={reviewFilter === "rejected" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setReviewFilter("rejected")}
+              >
+                Rejetées
+              </Button>
+              <Button
+                variant={reviewFilter === "reported" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setReviewFilter("reported")}
+              >
+                Signalées
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {reviewsLoading ? (
+              <div className="text-center py-12">
+                <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+                <p className="text-muted-foreground">Chargement des reviews...</p>
+              </div>
+            ) : reviews.length === 0 ? (
+              <div className="text-center py-12">
+                <MessageSquare className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                <h3 className="text-lg font-semibold mb-2">Aucune review</h3>
+                <p className="text-muted-foreground">
+                  {reviewFilter === "all" && "Aucune review trouvée"}
+                  {reviewFilter === "pending" && "Aucune review en attente"}
+                  {reviewFilter === "approved" && "Aucune review approuvée"}
+                  {reviewFilter === "rejected" && "Aucune review rejetée"}
+                  {reviewFilter === "reported" && "Aucune review signalée"}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {reviews.map((review) => (
+                  <Card key={review._id} className="p-4">
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <Avatar className="w-10 h-10">
+                            <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+                              {review.user?.firstName?.[0] || 'U'}
+                              {review.user?.lastName?.[0] || ''}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <h4 className="font-semibold">
+                              {review.user?.firstName || 'Utilisateur'} {review.user?.lastName || ''}
+                            </h4>
+                            <div className="flex items-center gap-2 mt-1">
+                              <div className="flex">
+                                {[...Array(5)].map((_, i) => (
+                                  <Star
+                                    key={i}
+                                    className={`w-4 h-4 ${
+                                      i < (review.rating || 0)
+                                        ? "fill-yellow-400 text-yellow-400"
+                                        : "text-gray-300"
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                              <span className="text-sm text-muted-foreground">
+                                {new Date(review.createdAt || Date.now()).toLocaleDateString('fr-FR')}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <h5 className="font-medium mb-2">{review.title || "Sans titre"}</h5>
+                        <p className="text-muted-foreground mb-4">{review.comment || "Aucun commentaire"}</p>
+                        
+                        {/* Service Type Badge */}
+                        <Badge variant="secondary" className="mb-4">
+                          {review.serviceType === "location" && "Location"}
+                          {review.serviceType === "service" && "Service"}
+                          {review.serviceType === "plateforme" && "Plateforme"}
+                          {review.serviceType === "autre" && "Autre"}
+                        </Badge>
+                        
+                        {review.reply && review.reply.author && (
+                          <div className="bg-muted/50 rounded-lg p-3 mb-4">
+                            <div className="flex items-center gap-2 mb-2">
+                              <span className="text-sm font-medium">
+                                {review.reply.author.firstName} {review.reply.author.lastName}
+                              </span>
+                              <Badge variant="outline" className="text-xs">Réponse du propriétaire</Badge>
+                            </div>
+                            <p className="text-sm text-muted-foreground">{review.reply.text}</p>
                           </div>
                         )}
                       </div>
                     </div>
-                  );
-                })}
+                    <div className="flex items-center gap-2">
+                      {/* Bouton Accepter - visible seulement si le review n'est pas déjà approuvé */}
+                      {(review.status === "pending" || !review.status) && (
+                        <Button
+                          size="sm"
+                          onClick={() => handleApproveReview(review._id!)}
+                          className="bg-green-600 hover:bg-green-700 text-white"
+                        >
+                          <CheckCircle className="w-4 h-4 mr-1" />
+                          Accepter
+                        </Button>
+                      )}
+                      
+                      {/* Bouton Rejeter - visible seulement si le review n'est pas déjà rejeté */}
+                      {(review.status === "pending" || review.status === "approved") && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleRejectReview(review._id!)}
+                          className="text-red-600 hover:text-red-700"
+                        >
+                          <XCircle className="w-4 h-4 mr-1" />
+                          Rejeter
+                        </Button>
+                      )}
+                      
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const replyText = prompt("Répondre à cette review:");
+                          if (replyText) {
+                            handleReplyToReview(review._id!, replyText);
+                          }
+                        }}
+                      >
+                        <Reply className="w-4 h-4 mr-1" />
+                        Répondre
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDeleteReview(review._id!)}
+                        className="text-red-600 hover:text-red-700"
+                      >
+                        <Trash2 className="w-4 h-4 mr-1" />
+                        Supprimer
+                      </Button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Listings Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Annonces</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {listingsLoading ? (
+              <div className="text-center py-12">
+                <div className="animate-spin w-8 h-8 border-2 border-primary border-t-transparent rounded-full mx-auto mb-4"></div>
+                <p className="text-muted-foreground">Chargement des annonces...</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {listings.map((listing) => (
+                  <Card key={listing._id} className="p-4">
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex-1">
+                        <h3 className="font-semibold text-lg mb-2 line-clamp-1">{listing.title}</h3>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <MapPin className="w-4 h-4" />
+                          <span>{listing.location}</span>
+                        </div>
+                        <div className="text-lg font-bold text-primary">
+                          {listing.price}€
+                          <span className="text-sm text-muted-foreground">/mois</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="secondary" className="text-xs">
+                          {listing.category}
+                        </Badge>
+                        {listing.rating && (
+                          <div className="flex items-center gap-1">
+                            <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                            <span className="text-sm font-medium">{listing.rating.toFixed(1)}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Link to={`/annonces/${listing._id}/edit`}>
+                        <Button size="sm" variant="outline">
+                          <Edit className="w-4 h-4 mr-1" />
+                          Modifier
+                        </Button>
+                      </Link>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          if (window.confirm('Êtes-vous sûr de vouloir supprimer cette annonce ?')) {
+                            apiClient.deleteListing(listing._id)
+                              .then(() => setListings(prev => prev.filter(l => l._id !== listing._id)))
+                              .catch(error => console.error('Error deleting listing:', error));
+                          }
+                        }}
+                        className="text-red-600 hover:text-red-700"
+                      >
+                        <Trash2 className="w-4 h-4 mr-1" />
+                        Supprimer
+                      </Button>
+                    </div>
+                  </Card>
+                ))}
               </div>
             )}
           </CardContent>

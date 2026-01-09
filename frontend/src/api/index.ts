@@ -20,6 +20,57 @@ export interface User {
   updatedAt: string;
 }
 
+export interface Review {
+  _id: string;
+  user: {
+    _id: string;
+    firstName: string;
+    lastName: string;
+    email?: string;
+  };
+  rating: number;
+  title: string;
+  comment: string;
+  serviceType: 'location' | 'service' | 'plateforme' | 'autre';
+  isApproved: boolean;
+  status?: 'pending' | 'approved' | 'rejected' | 'reported';
+  helpful: string[];
+  reply?: {
+    text: string;
+    author: {
+      _id: string;
+      firstName: string;
+      lastName: string;
+    };
+    createdAt: string;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminMessage {
+  _id: string;
+  title: string;
+  message: string;
+  type: "review_warning" | "review_deleted" | "review_flagged";
+  reviewId?: string;
+  reviewDetails?: {
+    rating: number;
+    comment: string;
+    user: {
+      firstName: string;
+      lastName: string;
+    };
+    listing: {
+      title: string;
+      _id: string;
+    };
+  };
+  createdAt: string;
+  read: boolean;
+  flagged?: boolean;
+}
+
 export interface Listing {
   _id: string;
   owner: User;
@@ -353,6 +404,125 @@ class ApiClient {
     return this.request<User>(`/users/${id}`, {
       method: 'PUT',
       body: JSON.stringify(userData),
+    });
+  }
+
+  // Reviews API
+  async createReview(reviewData: {
+    rating: number;
+    title: string;
+    comment: string;
+    serviceType: string;
+  }): Promise<Review> {
+    return this.request<Review>('/reviews', {
+      method: 'POST',
+      body: JSON.stringify(reviewData),
+    });
+  }
+
+  async getReviews(params?: {
+    page?: number;
+    limit?: number;
+    serviceType?: string;
+    rating?: number;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+  }): Promise<{
+    reviews: Review[];
+    currentPage: number;
+    totalPages: number;
+    totalReviews: number;
+  }> {
+    const queryParams = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined) {
+          queryParams.append(key, value.toString());
+        }
+      });
+    }
+    
+    const queryString = queryParams.toString();
+    const url = queryString ? `/reviews?${queryString}` : '/reviews';
+    
+    return this.request<{
+      reviews: Review[];
+      currentPage: number;
+      totalPages: number;
+      totalReviews: number;
+    }>(url);
+  }
+
+  async getAllReviewsForAdmin(params?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+  }): Promise<{
+    reviews: Review[];
+    currentPage: number;
+    totalPages: number;
+    totalReviews: number;
+  }> {
+    const queryParams = new URLSearchParams();
+    if (params) {
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined) {
+          queryParams.append(key, value.toString());
+        }
+      });
+    }
+    
+    const queryString = queryParams.toString();
+    const url = queryString ? `/reviews/admin?${queryString}` : '/reviews/admin';
+    
+    return this.request<{
+      reviews: Review[];
+      currentPage: number;
+      totalPages: number;
+      totalReviews: number;
+    }>(url);
+  }
+
+  async approveReview(id: string): Promise<{ message: string }> {
+    return this.request<{ message: string }>(`/reviews/${id}/approve`, {
+      method: 'PUT',
+    });
+  }
+
+  async rejectReview(id: string): Promise<{ message: string }> {
+    return this.request<{ message: string }>(`/reviews/${id}/reject`, {
+      method: 'PUT',
+    });
+  }
+
+  async deleteReview(id: string): Promise<{ message: string }> {
+    return this.request<{ message: string }>(`/reviews/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async markReviewHelpful(id: string): Promise<{ helpful: number; isHelpful: boolean }> {
+    return this.request<{ helpful: number; isHelpful: boolean }>(`/reviews/${id}/helpful`, {
+      method: 'POST',
+    });
+  }
+
+  async replyToReview(id: string, text: string): Promise<Review> {
+    return this.request<Review>(`/reviews/${id}/reply`, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    });
+  }
+
+  async getAdminMessages(): Promise<{ messages: AdminMessage[] }> {
+    return this.request<{ messages: AdminMessage[] }>('/admin/messages');
+  }
+
+  async markMessageAsRead(id: string): Promise<{ message: string }> {
+    return this.request<{ message: string }>(`/admin/messages/${id}/read`, {
+      method: 'PUT',
     });
   }
 }
