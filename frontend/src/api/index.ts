@@ -71,6 +71,36 @@ export interface AdminMessage {
   flagged?: boolean;
 }
 
+export interface Complaint {
+  _id: string;
+  reviewId: string;
+  userId: string;
+  adminId: string;
+  type: 'warning' | 'deletion_notice' | 'content_violation' | 'spam' | 'inappropriate';
+  title: string;
+  message: string;
+  reviewDetails: {
+    rating: number;
+    comment: string;
+    user: {
+      firstName: string;
+      lastName: string;
+    };
+    listing: {
+      title: string;
+      _id: string;
+    };
+  };
+  status: 'pending' | 'read' | 'resolved';
+  read: boolean;
+  createdAt: string;
+  updatedAt: string;
+  admin?: {
+    firstName: string;
+    lastName: string;
+  };
+}
+
 export interface Listing {
   _id: string;
   owner: User;
@@ -524,6 +554,50 @@ class ApiClient {
     return this.request<{ message: string }>(`/admin/messages/${id}/read`, {
       method: 'PUT',
     });
+  }
+
+  async createComplaint(data: {
+    reviewId: string;
+    type: 'warning' | 'deletion_notice' | 'content_violation' | 'spam' | 'inappropriate';
+    title: string;
+    message: string;
+  }): Promise<{ message: string; complaint: Complaint }> {
+    return this.request<{ message: string; complaint: Complaint }>('/complaints', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getUserComplaints(): Promise<{ complaints: Complaint[] }> {
+    return this.request<{ complaints: Complaint[] }>('/complaints/user');
+  }
+
+  async markComplaintAsRead(id: string): Promise<{ message: string }> {
+    return this.request<{ message: string }>(`/complaints/${id}/read`, {
+      method: 'PUT',
+    });
+  }
+
+  async markComplaintAsResolved(id: string): Promise<{ message: string }> {
+    return this.request<{ message: string }>(`/complaints/${id}/resolved`, {
+      method: 'PUT',
+    });
+  }
+
+  async getComplaintStats(): Promise<{
+    total: number;
+    unread: number;
+    read: number;
+    pending: number;
+    resolved: number;
+  }> {
+    return this.request<{
+      total: number;
+      unread: number;
+      read: number;
+      pending: number;
+      resolved: number;
+    }>('/complaints/stats');
   }
 }
 

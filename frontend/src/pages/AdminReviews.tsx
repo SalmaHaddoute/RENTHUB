@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Star, MessageSquare, ThumbsUp, ThumbsDown, Flag, Send, CheckCircle, XCircle, Clock, AlertTriangle } from "lucide-react";
+import { Star, MessageSquare, ThumbsUp, ThumbsDown, Flag, Send, CheckCircle, XCircle, Clock, AlertTriangle, Trash2, MessageSquareWarning } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiClient, type Review } from "@/api";
 import { useAuth } from "@/contexts/AuthContext";
@@ -25,6 +25,12 @@ const AdminReviews = () => {
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
   const [reportReason, setReportReason] = useState("");
   const [reportAction, setReportAction] = useState<"delete" | "warn" | "ignore">("ignore");
+  
+  // États pour les réclamations
+  const [isComplaintDialogOpen, setIsComplaintDialogOpen] = useState(false);
+  const [complaintType, setComplaintType] = useState<'warning' | 'deletion_notice' | 'content_violation' | 'spam' | 'inappropriate'>('warning');
+  const [complaintTitle, setComplaintTitle] = useState("");
+  const [complaintMessage, setComplaintMessage] = useState("");
 
   const fetchReviews = useCallback(async () => {
     try {
@@ -149,6 +155,56 @@ const AdminReviews = () => {
       toast({
         title: "Erreur",
         description: "Impossible d'envoyer la réponse.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleCreateComplaint = async () => {
+    if (!selectedReview) return;
+    
+    if (!complaintTitle.trim() || !complaintMessage.trim()) {
+      toast({
+        title: "Erreur",
+        description: "Veuillez remplir tous les champs.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      await apiClient.createComplaint({
+        reviewId: selectedReview._id,
+        type: complaintType,
+        title: complaintTitle,
+        message: complaintMessage,
+      });
+      
+      toast({
+        title: "Réclamation envoyée",
+        description: "La réclamation a été envoyée à l'utilisateur avec succès.",
+      });
+      
+      // Si c'est une notification de suppression, supprimer aussi la review
+      if (complaintType === 'deletion_notice') {
+        await apiClient.deleteReview(selectedReview._id);
+        toast({
+          title: "Review supprimée",
+          description: "La review a été supprimée suite à la réclamation.",
+        });
+        fetchReviews();
+      }
+      
+      // Réinitialiser le formulaire
+      setComplaintTitle("");
+      setComplaintMessage("");
+      setComplaintType("warning");
+      setIsComplaintDialogOpen(false);
+    } catch (error) {
+      console.error("Error creating complaint:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible d'envoyer la réclamation.",
         variant: "destructive",
       });
     }
@@ -438,7 +494,7 @@ const AdminReviews = () => {
                           </>
                         )}
                         
-                        {/* Boutons pour reviews approuvées (en gris et readonly) */}
+                        {/* Boutons pour reviews approuvées (uniquement gris et readonly) */}
                         {review.status === "approved" && (
                           <>
                             <Button
@@ -462,7 +518,7 @@ const AdminReviews = () => {
                           </>
                         )}
                         
-                        {/* Boutons pour reviews rejetées (en gris et readonly) */}
+                        {/* Boutons pour reviews rejetées (uniquement gris et readonly) */}
                         {review.status === "rejected" && (
                           <>
                             <Button
@@ -484,18 +540,6 @@ const AdminReviews = () => {
                               Rejetée
                             </Button>
                           </>
-                        )}
-                        
-                        {/* Bouton Approuver pour reviews non approuvées */}
-                        {review.status !== "approved" && review.status !== "rejected" && (
-                          <Button
-                            size="sm"
-                            onClick={() => handleApproveReview(review._id)}
-                            className="bg-green-600 hover:bg-green-700"
-                          >
-                            <CheckCircle className="w-4 h-4 mr-1" />
-                            Approuver
-                          </Button>
                         )}
                         
                         <Dialog open={isReplyDialogOpen} onOpenChange={setIsReplyDialogOpen}>
@@ -600,13 +644,87 @@ const AdminReviews = () => {
                           </Dialog>
                         )}
 
+                        {/* Dialog pour envoyer une réclamation */}
+                        <Dialog open={isComplaintDialogOpen} onOpenChange={setIsComplaintDialogOpen}>
+                          <DialogTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSelectedReview(review);
+                                setComplaintTitle("");
+                                setComplaintMessage("");
+                                setComplaintType("warning");
+                              }}
+                              className="text-blue-600 hover:text-blue-700"
+                            >
+                              <MessageSquareWarning className="w-4 h-4 mr-1" />
+                              Envoyer une réclamation
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent>
+                            <DialogHeader>
+                              <DialogTitle>Envoyer une réclamation</DialogTitle>
+                            </DialogHeader>
+                            <div className="space-y-4">
+                              <div>
+                                <label className="text-sm font-medium mb-2 block">Type de réclamation</label>
+                                <Select value={complaintType} onValueChange={(value: 'warning' | 'deletion_notice' | 'content_violation' | 'spam' | 'inappropriate') => setComplaintType(value)}>
+                                  <SelectTrigger>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="warning">Avertissement</SelectItem>
+                                    <SelectItem value="deletion_notice">Notification de suppression</SelectItem>
+                                    <SelectItem value="content_violation">Violation de contenu</SelectItem>
+                                    <SelectItem value="spam">Spam</SelectItem>
+                                    <SelectItem value="inappropriate">Contenu inapproprié</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div>
+                                <label className="text-sm font-medium mb-2 block">Titre</label>
+                                <input
+                                  type="text"
+                                  placeholder="Titre de la réclamation..."
+                                  value={complaintTitle}
+                                  onChange={(e) => setComplaintTitle(e.target.value)}
+                                  className="w-full p-2 border rounded-md"
+                                />
+                              </div>
+                              <div>
+                                <label className="text-sm font-medium mb-2 block">Message</label>
+                                <Textarea
+                                  placeholder="Description de la réclamation..."
+                                  value={complaintMessage}
+                                  onChange={(e) => setComplaintMessage(e.target.value)}
+                                  rows={4}
+                                />
+                              </div>
+                              <div className="flex justify-end gap-2">
+                                <Button
+                                  variant="outline"
+                                  onClick={() => setIsComplaintDialogOpen(false)}
+                                >
+                                  Annuler
+                                </Button>
+                                <Button
+                                  onClick={handleCreateComplaint}
+                                >
+                                  Envoyer
+                                </Button>
+                              </div>
+                            </div>
+                          </DialogContent>
+                        </Dialog>
+
                         <Button
                           size="sm"
                           variant="outline"
                           onClick={() => handleDeleteReview(review._id)}
                           className="text-red-600 hover:text-red-700"
                         >
-                          <XCircle className="w-4 h-4 mr-1" />
+                          <Trash2 className="w-4 h-4 mr-1" />
                           Supprimer
                         </Button>
                       </div>

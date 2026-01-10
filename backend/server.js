@@ -8,6 +8,7 @@ const listingRoutes = require('./routes/listingRoutes');
 const reservationRoutes = require('./routes/reservationRoutes');
 const reviewRoutes = require('./routes/reviewRoutes');
 const adminMessageRoutes = require('./routes/adminMessageRoutes');
+const complaintRoutes = require('./routes/complaintRoutes');
 
 // Load env vars
 dotenv.config();
@@ -33,6 +34,7 @@ app.use('/api/listings', listingRoutes);
 app.use('/api/reservations', reservationRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/admin', adminMessageRoutes);
+app.use('/api/complaints', complaintRoutes);
 
 // Error Middleware
 app.use(notFound);

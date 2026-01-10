@@ -4,76 +4,9 @@ const asyncHandler = require('express-async-handler');
 // @route   GET /api/admin/messages
 // @access  Private
 const getAdminMessages = asyncHandler(async (req, res) => {
-  // Pour l'instant, retournons des messages de test
+  // Retourner une liste vide pour l'instant
   // Dans une vraie application, ces messages viendraient de la base de données
-  const mockMessages = [
-    {
-      _id: '1',
-      title: 'Review signalée',
-      message: 'Votre review sur "Appartement moderne centre-ville" a été signalée par d\'autres utilisateurs.',
-      type: 'review_flagged',
-      reviewId: 'review123',
-      reviewDetails: {
-        rating: 2,
-        comment: 'Très déçu par la qualité du service.',
-        user: {
-          firstName: 'Jean',
-          lastName: 'Dupont'
-        },
-        listing: {
-          title: 'Appartement moderne centre-ville',
-          _id: 'listing123'
-        }
-      },
-      createdAt: new Date().toISOString(),
-      read: false,
-      flagged: true
-    },
-    {
-      _id: '2',
-      title: 'Review supprimée',
-      message: 'Votre review sur "Studio lumineux" a été supprimée pour non-respect des conditions.',
-      type: 'review_deleted',
-      reviewId: 'review456',
-      reviewDetails: {
-        rating: 1,
-        comment: 'Service terrible, ne recommande pas.',
-        user: {
-          firstName: 'Marie',
-          lastName: 'Martin'
-        },
-        listing: {
-          title: 'Studio lumineux',
-          _id: 'listing456'
-        }
-      },
-      createdAt: new Date(Date.now() - 86400000).toISOString(),
-      read: true,
-      flagged: false
-    },
-    {
-      _id: '3',
-      title: 'Avertissement de review',
-      message: 'Votre review contient un langage inapproprié. Merci de modifier votre commentaire.',
-      type: 'review_warning',
-      reviewId: 'review789',
-      reviewDetails: {
-        rating: 3,
-        comment: 'Le service était correct mais pourrait être amélioré.',
-        user: {
-          firstName: 'Pierre',
-          lastName: 'Durand'
-        },
-        listing: {
-          title: 'Maison avec jardin',
-          _id: 'listing789'
-        }
-      },
-      createdAt: new Date(Date.now() - 172800000).toISOString(),
-      read: false,
-      flagged: false
-    }
-  ];
+  const mockMessages = [];
 
   res.json({ messages: mockMessages });
 });

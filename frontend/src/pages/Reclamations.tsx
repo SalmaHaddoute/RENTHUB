@@ -19,49 +19,25 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
-import { apiClient } from "@/api";
-
-interface AdminMessage {
-  _id: string;
-  title: string;
-  message: string;
-  type: "review_warning" | "review_deleted" | "review_flagged";
-  reviewId?: string;
-  reviewDetails?: {
-    rating: number;
-    comment: string;
-    user: {
-      firstName: string;
-      lastName: string;
-    };
-    listing: {
-      title: string;
-      _id: string;
-    };
-  };
-  createdAt: string;
-  read: boolean;
-  flagged?: boolean;
-}
+import { apiClient, type Complaint } from "@/api";
 
 const Reclamations = () => {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [messages, setMessages] = useState<AdminMessage[]>([]);
+  const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "unread" | "read" | "flagged">("all");
+  const [filter, setFilter] = useState<"all" | "unread" | "read" | "pending" | "resolved">("all");
 
-  const fetchMessages = useCallback(async () => {
+  const fetchComplaints = useCallback(async () => {
     try {
       setLoading(true);
-      // @ts-expect-error - API method to be implemented
-      const response = await apiClient.getAdminMessages();
-      setMessages(response.messages || []);
+      const response = await apiClient.getUserComplaints();
+      setComplaints(response.complaints || []);
     } catch (error) {
-      console.error("Error fetching admin messages:", error);
+      console.error("Error fetching complaints:", error);
       toast({
         title: "Erreur",
-        description: "Impossible de charger les messages de l'admin.",
+        description: "Impossible de charger les réclamations.",
         variant: "destructive",
       });
     } finally {
@@ -70,44 +46,60 @@ const Reclamations = () => {
   }, [toast]);
 
   useEffect(() => {
-    fetchMessages();
-  }, [fetchMessages]);
+    fetchComplaints();
+  }, [fetchComplaints]);
 
-  const markAsRead = async (messageId: string) => {
+  const markAsRead = async (complaintId: string) => {
     try {
-      // @ts-expect-error - API method to be implemented
-      await apiClient.markMessageAsRead(messageId);
-      setMessages(prev => 
-        prev.map(msg => 
-          msg._id === messageId ? { ...msg, read: true } : msg
+      await apiClient.markComplaintAsRead(complaintId);
+      setComplaints(prev => 
+        prev.map(complaint => 
+          complaint._id === complaintId ? { ...complaint, read: true, status: 'read' as const } : complaint
         )
       );
       toast({
-        title: "Message marqué comme lu",
-        description: "Le message a été marqué comme lu.",
+        title: "Réclamation marquée comme lue",
+        description: "La réclamation a été marquée comme lue.",
       });
     } catch (error) {
-      console.error("Error marking message as read:", error);
+      console.error("Error marking complaint as read:", error);
       toast({
         title: "Erreur",
-        description: "Impossible de marquer le message comme lu.",
+        description: "Impossible de marquer la réclamation comme lue.",
         variant: "destructive",
       });
     }
   };
 
-  const getStatusConfig = (status: string, flagged?: boolean) => {
-    if (flagged) {
-      return {
-        label: "Signalé",
-        color: "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400",
-        icon: Flag,
-      };
+  const markAsResolved = async (complaintId: string) => {
+    try {
+      // Appel API pour marquer comme résolu (à implémenter dans le backend)
+      await apiClient.markComplaintAsResolved(complaintId);
+      setComplaints(prev => 
+        prev.map(complaint => 
+          complaint._id === complaintId ? { ...complaint, status: 'resolved' as const } : complaint
+        )
+      );
+      toast({
+        title: "Réclamation marquée comme résolue",
+        description: "La réclamation a été marquée comme résolue.",
+      });
+    } catch (error) {
+      console.error("Error marking complaint as resolved:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de marquer la réclamation comme résolue.",
+        variant: "destructive",
+      });
     }
+  };
+
+  const getStatusConfig = (status: string) => {
     switch (status) {
       case "unread":
+      case "pending":
         return {
-          label: "Non lu",
+          label: status === "unread" ? "Non lu" : "En attente",
           color: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400",
           icon: Bell,
         };
@@ -115,6 +107,12 @@ const Reclamations = () => {
         return {
           label: "Lu",
           color: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
+          icon: CheckCircle,
+        };
+      case "resolved":
+        return {
+          label: "Résolu",
+          color: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400",
           icon: CheckCircle,
         };
       default:
@@ -126,38 +124,39 @@ const Reclamations = () => {
     }
   };
 
-  const filteredMessages = messages.filter(message => {
+  const filteredComplaints = complaints.filter(complaint => {
     if (filter === "all") return true;
-    if (filter === "flagged") return message.flagged;
-    if (filter === "unread") return !message.read;
-    if (filter === "read") return message.read;
+    if (filter === "unread") return !complaint.read;
+    if (filter === "read") return complaint.read;
+    if (filter === "pending") return complaint.status === "pending";
+    if (filter === "resolved") return complaint.status === "resolved";
     return true;
   });
 
   const stats = [
     {
       title: "Non lus",
-      value: messages.filter(m => !m.read).length,
+      value: complaints.filter(c => !c.read).length,
       icon: Bell,
       color: "text-amber-500",
     },
     {
       title: "Lus",
-      value: messages.filter(m => m.read).length,
+      value: complaints.filter(c => c.read).length,
       icon: CheckCircle,
       color: "text-green-500",
     },
     {
-      title: "Signalés",
-      value: messages.filter(m => m.flagged).length,
-      icon: Flag,
-      color: "text-orange-500",
+      title: "En attente",
+      value: complaints.filter(c => c.status === "pending").length,
+      icon: Clock,
+      color: "text-blue-500",
     },
     {
       title: "Total",
-      value: messages.length,
+      value: complaints.length,
       icon: MessageSquare,
-      color: "text-blue-500",
+      color: "text-purple-500",
     },
   ];
 
@@ -181,9 +180,9 @@ const Reclamations = () => {
       <Header />
       <main className="container mx-auto px-4 py-8">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold mb-2">Messages de l'Admin</h1>
+          <h1 className="text-3xl font-bold mb-2">Réclamations</h1>
           <p className="text-muted-foreground">
-            Consultez les messages envoyés par l'administration concernant vos reviews.
+            Consultez les réclamations envoyées par l'administration concernant vos reviews.
           </p>
         </div>
 
@@ -209,46 +208,55 @@ const Reclamations = () => {
             Lus
           </Button>
           <Button
-            variant={filter === "flagged" ? "default" : "outline"}
-            onClick={() => setFilter("flagged")}
+            variant={filter === "pending" ? "default" : "outline"}
+            onClick={() => setFilter("pending")}
           >
-            Signalés
+            En attente
+          </Button>
+          <Button
+            variant={filter === "resolved" ? "default" : "outline"}
+            onClick={() => setFilter("resolved")}
+          >
+            Résolus
           </Button>
         </div>
 
-        {/* Messages List */}
+        {/* Complaints List */}
         <Card>
           <CardHeader>
             <CardTitle>
-              {filter === "all" && "Tous les messages"}
-              {filter === "unread" && "Messages non lus"}
-              {filter === "read" && "Messages lus"}
-              {filter === "flagged" && "Messages signalés"}
+              {filter === "all" && "Toutes les réclamations"}
+              {filter === "unread" && "Réclamations non lues"}
+              {filter === "read" && "Réclamations lues"}
+              {filter === "pending" && "Réclamations en attente"}
+              {filter === "resolved" && "Réclamations résolues"}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            {filteredMessages.length === 0 ? (
+            {filteredComplaints.length === 0 ? (
               <div className="text-center py-12">
                 <MessageSquare className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                 <h3 className="text-lg font-semibold mb-2">
-                  {filter === "all" && "Aucun message de l'admin"}
-                  {filter === "unread" && "Aucun message non lu"}
-                  {filter === "read" && "Aucun message lu"}
-                  {filter === "flagged" && "Aucun message signalé"}
+                  {filter === "all" && "Aucune réclamation"}
+                  {filter === "unread" && "Aucune réclamation non lue"}
+                  {filter === "read" && "Aucune réclamation lue"}
+                  {filter === "pending" && "Aucune réclamation en attente"}
+                  {filter === "resolved" && "Aucune réclamation résolue"}
                 </h3>
                 <p className="text-muted-foreground">
-                  {filter === "all" && "Vous n'avez reçu aucun message de l'admin pour le moment."}
-                  {filter === "unread" && "Vous avez lu tous les messages de l'admin."}
-                  {filter === "read" && "Vous n'avez pas encore lu de message de l'admin."}
-                  {filter === "flagged" && "Aucun message n'a été signalé."}
+                  {filter === "all" && "Vous n'avez reçu aucune réclamation pour le moment."}
+                  {filter === "unread" && "Vous avez lu toutes les réclamations."}
+                  {filter === "read" && "Vous n'avez pas encore lu de réclamation."}
+                  {filter === "pending" && "Aucune réclamation en attente."}
+                  {filter === "resolved" && "Aucune réclamation résolue."}
                 </p>
               </div>
             ) : (
               <div className="space-y-6">
-                {filteredMessages.map((message) => {
-                  const StatusIcon = getStatusConfig(message.read ? "read" : "unread", message.flagged).icon;
+                {filteredComplaints.map((complaint) => {
+                  const StatusIcon = getStatusConfig(complaint.status).icon;
                   return (
-                    <Card key={message._id} className="p-6">
+                    <Card key={complaint._id} className="p-6">
                       <div className="flex items-start justify-between mb-4">
                         <div className="flex items-start gap-4">
                           <Avatar className="w-12 h-12">
@@ -259,20 +267,25 @@ const Reclamations = () => {
                           <div className="flex-1">
                             <div className="flex items-center gap-2 mb-2">
                               <h4 className="font-semibold">Administration</h4>
-                              <Badge className={getStatusConfig(message.read ? "read" : "unread", message.flagged).color}>
+                              <Badge className={getStatusConfig(complaint.status).color}>
                                 <StatusIcon className="w-3 h-3 mr-1" />
-                                {getStatusConfig(message.read ? "read" : "unread", message.flagged).label}
+                                {getStatusConfig(complaint.status).label}
                               </Badge>
                             </div>
                             <div className="flex items-center gap-2 mb-2">
                               <span className="text-sm text-muted-foreground">
-                                {new Date(message.createdAt).toLocaleDateString('fr-FR')}
+                                {new Date(complaint.createdAt).toLocaleDateString('fr-FR')}
                               </span>
+                              {complaint.admin && (
+                                <span className="text-sm text-muted-foreground">
+                                  Par {complaint.admin.firstName} {complaint.admin.lastName}
+                                </span>
+                              )}
                             </div>
-                            <h5 className="font-medium text-lg mb-2">{message.title}</h5>
-                            <p className="text-muted-foreground mb-4">{message.message}</p>
+                            <h5 className="font-medium text-lg mb-2">{complaint.title}</h5>
+                            <p className="text-muted-foreground mb-4">{complaint.message}</p>
                             
-                            {message.reviewDetails && (
+                            {complaint.reviewDetails && (
                               <div className="bg-muted p-4 rounded-lg mb-4">
                                 <div className="flex items-center gap-2 mb-2">
                                   <Star className="w-4 h-4 text-yellow-400" />
@@ -284,37 +297,47 @@ const Reclamations = () => {
                                       <Star
                                         key={i}
                                         className={`w-4 h-4 ${
-                                          i < (message.reviewDetails.rating || 0)
+                                          i < (complaint.reviewDetails.rating || 0)
                                             ? "fill-yellow-400 text-yellow-400"
                                             : "text-gray-300"
                                         }`}
                                       />
                                     ))}
-                                    <span className="ml-1 text-sm font-medium">{message.reviewDetails.rating}</span>
+                                    <span className="ml-1 text-sm font-medium">{complaint.reviewDetails.rating}</span>
                                   </div>
                                   <span className="text-sm text-muted-foreground">
-                                    Par {message.reviewDetails.user.firstName} {message.reviewDetails.user.lastName}
+                                    Par {complaint.reviewDetails.user.firstName} {complaint.reviewDetails.user.lastName}
                                   </span>
                                 </div>
                                 <p className="text-sm text-muted-foreground italic mb-2">
-                                  "{message.reviewDetails.comment}"
+                                  "{complaint.reviewDetails.comment}"
                                 </p>
                                 <p className="text-sm text-muted-foreground">
-                                  Annonce: {message.reviewDetails.listing.title}
+                                  Annonce: {complaint.reviewDetails.listing.title}
                                 </p>
                               </div>
                             )}
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          {!message.read && (
+                          {!complaint.read && (
                             <Button
                               size="sm"
-                              onClick={() => markAsRead(message._id)}
+                              onClick={() => markAsRead(complaint._id)}
                               className="bg-green-600 hover:bg-green-700 text-white"
                             >
                               <CheckCircle className="w-4 h-4 mr-1" />
                               Marquer comme lu
+                            </Button>
+                          )}
+                          {complaint.status !== 'resolved' && (
+                            <Button
+                              size="sm"
+                              onClick={() => markAsResolved(complaint._id)}
+                              className="bg-blue-600 hover:bg-blue-700 text-white"
+                            >
+                              <CheckCircle className="w-4 h-4 mr-1" />
+                              Résolu
                             </Button>
                           )}
                         </div>
