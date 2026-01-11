@@ -94,9 +94,11 @@ const Header = () => {
               to="/"
               className="flex items-center gap-2 font-display font-bold text-lg lg:text-xl text-foreground"
             >
-              <div className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                <Package className="w-5 h-5 lg:w-6 lg:h-6 text-primary" />
-              </div>
+              <img 
+                src="/renthub.png" 
+                alt="RentHub" 
+                className="w-8 h-8 lg:w-10 lg:h-10"
+              />
               <span>
                 Rent<span className="text-primary">Hub</span>
               </span>
