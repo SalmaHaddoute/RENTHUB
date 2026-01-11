@@ -191,6 +191,14 @@ class ApiClient {
     
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
+      
+      // Si erreur 401 ou 403, déconnecter l'utilisateur
+      if (response.status === 401 || response.status === 403) {
+        localStorage.removeItem('renthub_user');
+        window.location.href = '/connexion';
+        throw new Error('Session expirée, veuillez vous reconnecter');
+      }
+      
       throw new Error(error.message || `HTTP error! status: ${response.status}`);
     }
 

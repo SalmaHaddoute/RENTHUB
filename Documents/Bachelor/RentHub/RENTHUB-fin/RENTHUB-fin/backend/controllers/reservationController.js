@@ -183,6 +183,11 @@ const updateReservation = asyncHandler(async (req, res) => {
     reservation.status = 'confirmed';
   }
 
+  // Only owners can mark reservations as completed/returned
+  if (isOwner && status === 'completed' && (reservation.status === 'approved' || reservation.status === 'confirmed')) {
+    reservation.status = 'completed';
+  }
+
   // Only renters can cancel reservations
   if (isRenter && status === 'cancelled') {
     if (reservation.status === 'approved' || reservation.status === 'confirmed') {

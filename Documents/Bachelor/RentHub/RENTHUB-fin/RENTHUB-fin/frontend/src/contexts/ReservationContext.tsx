@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import apiClient from "@/api";
+import { useAuth } from "@/contexts/AuthContext";
 
 export type ReservationStatus = "pending" | "approved" | "confirmed" | "rejected" | "completed" | "cancelled";
 
@@ -54,24 +55,31 @@ interface ReservationContextType {
 const ReservationContext = createContext<ReservationContextType | undefined>(undefined);
 
 export const ReservationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(false);
 
-  const refreshReservations = async () => {
+  const refreshReservations = useCallback(async () => {
+    if (!user) return;
+    
     setLoading(true);
     try {
       const reservationsData = await apiClient.getReservations();
       setReservations(reservationsData);
-    } catch (error) {
+    } catch (error: unknown) {
+      // Si l'erreur est une session expirée, ne pas l'afficher
+      if (error instanceof Error && error.message?.includes('Session expirée')) {
+        return;
+      }
       console.error("Error fetching reservations:", error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     refreshReservations();
-  }, []);
+  }, [refreshReservations]);
 
   const createReservation = async (reservationData: {
     listingId: string;

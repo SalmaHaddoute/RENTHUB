@@ -40,12 +40,16 @@ const FeaturedListings = () => {
   // Load user favorites
   useEffect(() => {
     const loadFavorites = async () => {
-      if (user) {
+      if (user && user.id) {
         try {
           const userFavorites = await apiClient.getFavorites();
           const favoritesSet = new Set(userFavorites.map((fav: { _id: string }) => fav._id));
           setFavorites(favoritesSet);
-        } catch (error) {
+        } catch (error: unknown) {
+          // Si l'erreur est une session expirée, ne pas l'afficher
+          if (error instanceof Error && error.message?.includes('Session expirée')) {
+            return;
+          }
           console.error('Error loading favorites:', error);
         }
       }

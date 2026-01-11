@@ -40,12 +40,13 @@ const Header = () => {
   const navLinks = [];
   const mainNavLinks = [];
 
-  // For Loueurs: Add "Mes annonces", "Feedback" and "Publier"
+  // For Loueurs: Add "Mes annonces", "Feedback", "Publier" and "Gestion des locations"
   if (role === "loueur") {
     navLinks.push(
       { href: "/mes-annonces", label: "Mes annonces", icon: Store },
       { href: "/feedback", label: "Feedback", icon: MessageSquare },
-      { href: "/publier", label: "Publier", icon: Plus }
+      { href: "/publier", label: "Publier", icon: Plus },
+      { href: "/gestion-locations", label: "Gestion des locations", icon: Calendar }
     );
   } else if (role === "admin") {
     // For Admins: Add admin navigation links (Dashboard is "/")

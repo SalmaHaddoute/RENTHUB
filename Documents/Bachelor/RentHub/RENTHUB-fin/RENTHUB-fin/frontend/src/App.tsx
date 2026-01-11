@@ -50,6 +50,7 @@ import Reclamations from "./pages/Reclamations";
 import Feedback from "./pages/Feedback";
 import CreateComplaint from "./pages/CreateComplaint";
 import LoueurDashboard from "./pages/LoueurDashboard";
+import LocationManagement from "./pages/LocationManagement";
 import SelectRole from "./pages/SelectRole";
 import NotFound from "./pages/NotFound";
 
@@ -270,6 +271,14 @@ const App = () => (
               element={
                 <RequireRole allowed={["loueur"]}>
                   <LoueurDashboard />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/gestion-locations"
+              element={
+                <RequireRole allowed={["loueur"]}>
+                  <LocationManagement />
                 </RequireRole>
               }
             />

@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { DollarSign, Package, Star, Calendar, MapPin, Euro, Phone, TrendingUp, BarChart3, Clock, CheckCircle, XCircle, MessageSquare } from "lucide-react";
+import { DollarSign, Package, Star, Calendar, MapPin, Euro, Phone, TrendingUp, BarChart3, Clock, CheckCircle, XCircle, MessageSquare, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReservations, type ReservationStatus } from "@/contexts/ReservationContext";
@@ -203,6 +203,12 @@ const LoueurDashboard = () => {
               <Button size="lg" className="gap-2">
                 <MessageSquare className="w-5 h-5" />
                 Voir tous les reviews
+              </Button>
+            </Link>
+            <Link to="/gestion-locations">
+              <Button size="lg" className="gap-2" variant="outline">
+                <Calendar className="w-5 h-5" />
+                Gérer les locations
               </Button>
             </Link>
             <Link to="/publier">
