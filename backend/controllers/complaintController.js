@@ -40,6 +40,9 @@ const createComplaint = asyncHandler(async (req, res) => {
     }
   });
 
+  // Update review status to "verified" when a complaint is created
+  await Review.findByIdAndUpdate(reviewId, { status: 'verified' });
+
   // If complaint type is deletion_notice, also delete the review
   if (type === 'deletion_notice') {
     await Review.findByIdAndDelete(reviewId);

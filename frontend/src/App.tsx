@@ -47,6 +47,8 @@ import AdminReservations from "./pages/AdminReservations";
 import AdminAnalytics from "./pages/AdminAnalytics";
 import AdminReviews from "./pages/AdminReviews";
 import Reclamations from "./pages/Reclamations";
+import Feedback from "./pages/Feedback";
+import CreateComplaint from "./pages/CreateComplaint";
 import LoueurDashboard from "./pages/LoueurDashboard";
 import SelectRole from "./pages/SelectRole";
 import NotFound from "./pages/NotFound";
@@ -173,6 +175,14 @@ const App = () => (
               }
             />
             <Route
+              path="/create-complaint"
+              element={
+                <RequireRole allowed={["locataire"]}>
+                  <CreateComplaint />
+                </RequireRole>
+              }
+            />
+            <Route
               path="/mes-annonces"
               element={
                 <RequireRole allowed={["loueur", "admin"]}>
@@ -244,6 +254,14 @@ const App = () => (
               element={
                 <RequireRole allowed={["locataire"]}>
                   <Reclamations />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/feedback"
+              element={
+                <RequireRole allowed={["loueur"]}>
+                  <Feedback />
                 </RequireRole>
               }
             />

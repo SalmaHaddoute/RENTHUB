@@ -17,7 +17,8 @@ const ReviewsSection = () => {
         const response = await apiClient.getReviews({ 
           limit: 6, 
           sortBy: 'rating', 
-          sortOrder: 'desc' 
+          sortOrder: 'desc',
+          status: 'approved' // Uniquement les reviews approuvées
         });
         setReviews(response.reviews.slice(0, 6)); // Take only 6 reviews
       } catch (error) {
@@ -73,7 +74,7 @@ const ReviewsSection = () => {
               Découvrez les expériences authentiques de notre communauté
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6 max-w-4xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
             {[...Array(6)].map((_, i) => (
               <Card key={i} className="animate-pulse border-0 shadow-lg">
                 <CardContent className="p-6">
@@ -121,7 +122,7 @@ const ReviewsSection = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6 mb-12 max-w-4xl mx-auto">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12 max-w-6xl mx-auto">
           {reviews.map((review, index) => (
             <Card 
               key={review._id} 

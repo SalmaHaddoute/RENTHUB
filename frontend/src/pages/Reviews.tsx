@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -9,8 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Star, ThumbsUp, MessageSquare, Plus, Filter, CheckCircle } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
+import { Star, ThumbsUp, MessageSquare, Plus, Filter, CheckCircle, Edit, Trash2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiClient, type Review } from "@/api";
 import { useToast } from "@/hooks/use-toast";
@@ -21,6 +21,8 @@ const Reviews = () => {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [editingReview, setEditingReview] = useState<Review | null>(null);
   const [filter, setFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<string>("createdAt");
   const [currentPage, setCurrentPage] = useState(1);
@@ -31,7 +33,8 @@ const Reviews = () => {
     rating: 5,
     title: "",
     comment: "",
-    serviceType: "location"
+    serviceType: "location",
+    listing: "" // ID de l'annonce concernée
   });
 
   // Fetch reviews
@@ -92,10 +95,18 @@ const Reviews = () => {
     }
 
     try {
-      await apiClient.createReview(formData);
+      // Envoyer les champs requis par le backend (listing maintenant optionnel)
+      const reviewData = {
+        rating: formData.rating,
+        title: formData.title,
+        comment: formData.comment,
+        serviceType: formData.serviceType
+      };
+      
+      await apiClient.createReview(reviewData);
       toast({
-        title: "Review envoyée !",
-        description: "Votre review a été soumise pour validation.",
+        title: "Review publiée !",
+        description: "Votre review a été publiée avec succès et est maintenant visible.",
       });
       
       // Reset form
@@ -103,7 +114,8 @@ const Reviews = () => {
         rating: 5,
         title: "",
         comment: "",
-        serviceType: "location"
+        serviceType: "location",
+        listing: ""
       });
       setShowCreateDialog(false);
       
@@ -165,6 +177,97 @@ const Reviews = () => {
       toast({
         title: "Erreur",
         description: "Impossible d'accepter la review.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleEditReview = (review: Review) => {
+    setEditingReview(review);
+    setFormData({
+      rating: review.rating,
+      title: review.title,
+      comment: review.comment,
+      serviceType: review.serviceType,
+      listing: (review as any).listing || ""
+    });
+    setShowEditDialog(true);
+    setShowCreateDialog(false);
+  };
+
+  const handleUpdateReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!formData.title.trim() || !formData.comment.trim() || !editingReview) {
+      toast({
+        title: "Erreur",
+        description: "Veuillez remplir tous les champs.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      const reviewData = {
+        rating: formData.rating,
+        title: formData.title,
+        comment: formData.comment,
+        serviceType: formData.serviceType
+      };
+      
+      await (apiClient as any).updateReview(editingReview._id, reviewData);
+      setReviews(prev => 
+        prev.map(review => 
+          review._id === editingReview._id 
+            ? { ...review, ...reviewData }
+            : review
+        )
+      );
+      toast({
+        title: "Review modifiée !",
+        description: "Votre review a été mise à jour avec succès.",
+      });
+      
+      // Reset form
+      setFormData({
+        rating: 5,
+        title: "",
+        comment: "",
+        serviceType: "location",
+        listing: ""
+      });
+      setShowEditDialog(false);
+      setEditingReview(null);
+      
+      // Refresh reviews
+      fetchReviews();
+    } catch (error) {
+      console.error("Error updating review:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de modifier votre review.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDeleteReview = async (reviewId: string) => {
+    if (!window.confirm("Êtes-vous sûr de vouloir supprimer cette review ?")) {
+      return;
+    }
+
+    try {
+      await apiClient.deleteReview(reviewId);
+      setReviews(prev => prev.filter(review => review._id !== reviewId));
+      toast({
+        title: "Review supprimée",
+        description: "Votre review a été supprimée avec succès.",
+      });
+    } catch (error) {
+      console.error("Error deleting review:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de supprimer votre review.",
         variant: "destructive",
       });
     }
@@ -232,6 +335,9 @@ const Reviews = () => {
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
                 <DialogTitle>Écrire une review</DialogTitle>
+                <DialogDescription>
+                  Partagez votre expérience en laissant une review sur nos services.
+                </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleSubmitReview} className="space-y-4">
                 <div>
@@ -300,6 +406,88 @@ const Reviews = () => {
                   </Button>
                   <Button type="submit" className="flex-1">
                     Envoyer la review
+                  </Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
+
+          {/* Edit Dialog */}
+          <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Modifier la review</DialogTitle>
+                <DialogDescription>
+                  Modifiez votre review existante.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleUpdateReview} className="space-y-4">
+                <div>
+                  <Label htmlFor="serviceType">Type de service</Label>
+                  <Select value={formData.serviceType} onValueChange={(value) => setFormData(prev => ({ ...prev, serviceType: value }))}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="location">Location</SelectItem>
+                      <SelectItem value="service">Service</SelectItem>
+                      <SelectItem value="plateforme">Plateforme</SelectItem>
+                      <SelectItem value="autre">Autre</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label htmlFor="rating">Note</Label>
+                  <div className="flex gap-1 mt-2">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setFormData(prev => ({ ...prev, rating: star }))}
+                        className="p-1"
+                      >
+                        <Star
+                          className={`w-6 h-6 ${
+                            star <= formData.rating
+                              ? "fill-yellow-400 text-yellow-400"
+                              : "text-gray-300 hover:text-yellow-400"
+                          }`}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <Label htmlFor="title">Titre</Label>
+                  <Input
+                    id="title"
+                    value={formData.title}
+                    onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+                    placeholder="Titre de votre review"
+                    maxLength={100}
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="comment">Commentaire</Label>
+                  <Textarea
+                    id="comment"
+                    value={formData.comment}
+                    onChange={(e) => setFormData(prev => ({ ...prev, comment: e.target.value }))}
+                    placeholder="Décrivez votre expérience..."
+                    maxLength={500}
+                    rows={4}
+                  />
+                </div>
+
+                <div className="flex gap-3 pt-4">
+                  <Button type="button" variant="outline" onClick={() => setShowEditDialog(false)} className="flex-1">
+                    Annuler
+                  </Button>
+                  <Button type="submit" className="flex-1">
+                    Mettre à jour
                   </Button>
                 </div>
               </form>
@@ -376,20 +564,22 @@ const Reviews = () => {
         </div>
 
         {/* Reviews List */}
-        <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {reviews.length === 0 ? (
-            <Card>
-              <CardContent className="text-center py-12">
-                <MessageSquare className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <h3 className="text-lg font-semibold mb-2">Aucune review</h3>
-                <p className="text-muted-foreground mb-4">
-                  Soyez le premier à partager votre expérience !
-                </p>
-                <Button onClick={() => setShowCreateDialog(true)}>
-                  Écrire la première review
-                </Button>
-              </CardContent>
-            </Card>
+            <div className="col-span-full">
+              <Card>
+                <CardContent className="text-center py-12">
+                  <MessageSquare className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold mb-2">Aucune review</h3>
+                  <p className="text-muted-foreground mb-4">
+                    Soyez le premier à partager votre expérience !
+                  </p>
+                  <Button onClick={() => setShowCreateDialog(true)}>
+                    Écrire la première review
+                  </Button>
+                </CardContent>
+              </Card>
+            </div>
           ) : (
             reviews.map((review) => (
               <Card key={review._id}>
@@ -450,6 +640,29 @@ const Reviews = () => {
                           <ThumbsUp className="w-4 h-4" />
                           Utile ({review.helpful?.length || 0})
                         </button>
+                        
+                        {/* Actions pour le propriétaire de la review */}
+                        {user?.id === review.user?._id && (
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleEditReview(review)}
+                              className="flex items-center gap-1 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition-colors border border-gray-200"
+                            >
+                              <Edit className="w-4 h-4" />
+                              Modifier
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteReview(review._id!)}
+                              className="flex items-center gap-1 text-sm bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg transition-colors border border-gray-200"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                              Supprimer
+                            </button>
+                          </div>
+                        )}
+                        
                         {user?.role === "admin" && review.status !== "approved" && (
                           <button
                             type="button"

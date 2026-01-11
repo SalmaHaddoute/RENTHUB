@@ -120,39 +120,20 @@ const getAllReviewsForAdmin = asyncHandler(async (req, res) => {
   });
 });
 
-// @desc    Approve a review
+// @desc    Approve a review (Fonction désactivée - reviews auto-approuvées)
 // @route   PUT /api/reviews/:id/approve
 // @access  Private/Admin
 const approveReview = asyncHandler(async (req, res) => {
-  const review = await Review.findById(req.params.id);
-
-  if (!review) {
-    res.status(404);
-    throw new Error('Review non trouvée');
-  }
-
-  review.isApproved = true;
-  await review.save();
-
-  res.json({ message: 'Review approuvée avec succès' });
+  res.status(403);
+  throw new Error('Les reviews sont auto-approuvées, aucune action nécessaire');
 });
 
-// @desc    Reject a review
+// @desc    Reject a review (Fonction désactivée - reviews auto-approuvées)
 // @route   PUT /api/reviews/:id/reject
 // @access  Private/Admin
 const rejectReview = asyncHandler(async (req, res) => {
-  const review = await Review.findById(req.params.id);
-
-  if (!review) {
-    res.status(404);
-    throw new Error('Review non trouvée');
-  }
-
-  review.isApproved = false;
-  review.status = 'rejected';
-  await review.save();
-
-  res.json({ message: 'Review rejetée avec succès' });
+  res.status(403);
+  throw new Error('Les reviews sont auto-approuvées, utilisez la suppression si nécessaire');
 });
 
 // @desc    Delete a review

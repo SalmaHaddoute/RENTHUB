@@ -40,10 +40,11 @@ const Header = () => {
   const navLinks = [];
   const mainNavLinks = [];
 
-  // For Loueurs: Add "Mes annonces" and "Publier"
+  // For Loueurs: Add "Mes annonces", "Feedback" and "Publier"
   if (role === "loueur") {
     navLinks.push(
       { href: "/mes-annonces", label: "Mes annonces", icon: Store },
+      { href: "/feedback", label: "Feedback", icon: MessageSquare },
       { href: "/publier", label: "Publier", icon: Plus }
     );
   } else if (role === "admin") {

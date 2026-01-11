@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { DollarSign, Package, Star, Calendar, MapPin, Euro, Phone, TrendingUp, BarChart3, Clock, CheckCircle, XCircle } from "lucide-react";
+import { DollarSign, Package, Star, Calendar, MapPin, Euro, Phone, TrendingUp, BarChart3, Clock, CheckCircle, XCircle, MessageSquare } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReservations, type ReservationStatus } from "@/contexts/ReservationContext";
@@ -193,17 +193,25 @@ const LoueurDashboard = () => {
       <main className="container mx-auto px-4 py-8">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-3xl font-bold mb-2">Espace Loueur</h1>
+            <h1 className="text-3xl font-bold mb-2">Tableau de bord</h1>
             <p className="text-muted-foreground">
-              Gérez vos annonces et suivez vos locations.
+              Gérez vos annonces et suivez vos performances.
             </p>
           </div>
-          <Link to="/publier">
-            <Button size="lg" className="gap-2">
-              <Package className="w-5 h-5" />
-              Nouvelle annonce
-            </Button>
-          </Link>
+          <div className="flex gap-2">
+            <Link to="/feedback">
+              <Button size="lg" className="gap-2">
+                <MessageSquare className="w-5 h-5" />
+                Voir tous les reviews
+              </Button>
+            </Link>
+            <Link to="/publier">
+              <Button size="lg" className="gap-2">
+                <Package className="w-5 h-5" />
+                Nouvelle annonce
+              </Button>
+            </Link>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">

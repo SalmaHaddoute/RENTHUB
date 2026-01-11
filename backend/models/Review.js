@@ -10,7 +10,7 @@ const reviewSchema = mongoose.Schema(
     listing: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Listing',
-      required: true,
+      required: false, // Rendu optionnel pour les reviews générales
     },
     rating: {
       type: Number,
@@ -37,12 +37,12 @@ const reviewSchema = mongoose.Schema(
     },
     isApproved: {
       type: Boolean,
-      default: false,
+      default: true, // Les reviews sont approuvées automatiquement
     },
     status: {
       type: String,
-      enum: ['pending', 'approved', 'rejected', 'reported'],
-      default: 'pending',
+      enum: ['pending', 'approved', 'rejected', 'reported', 'verified'],
+      default: 'approved', // Les reviews sont approuvées par défaut
     },
     helpful: [{
       type: mongoose.Schema.Types.ObjectId,

@@ -18,13 +18,8 @@ const AdminReviews = () => {
   const { user } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected" | "flagged">("all");
+  const [filter, setFilter] = useState<"all" | "pending" | "approved" | "rejected" | "flagged" | "verified">("all");
   const [selectedReview, setSelectedReview] = useState<Review | null>(null);
-  const [replyText, setReplyText] = useState("");
-  const [isReplyDialogOpen, setIsReplyDialogOpen] = useState(false);
-  const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
-  const [reportReason, setReportReason] = useState("");
-  const [reportAction, setReportAction] = useState<"delete" | "warn" | "ignore">("ignore");
   
   // États pour les réclamations
   const [isComplaintDialogOpen, setIsComplaintDialogOpen] = useState(false);
@@ -51,6 +46,8 @@ const AdminReviews = () => {
         params.status = "approved";
       } else if (filter === "rejected") {
         params.status = "rejected";
+      } else if (filter === "verified") {
+        params.status = "verified";
       } else if (filter === "flagged") {
         params.flagged = true;
       }
@@ -131,35 +128,6 @@ const AdminReviews = () => {
     }
   };
 
-  const handleReplyToReview = async (reviewId: string) => {
-    if (!replyText.trim()) {
-      toast({
-        title: "Erreur",
-        description: "Veuillez entrer une réponse.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    try {
-      await apiClient.replyToReview(reviewId, replyText);
-      toast({
-        title: "Réponse envoyée",
-        description: "Votre réponse a été ajoutée à la review.",
-      });
-      setReplyText("");
-      setIsReplyDialogOpen(false);
-      fetchReviews();
-    } catch (error) {
-      console.error("Error replying to review:", error);
-      toast({
-        title: "Erreur",
-        description: "Impossible d'envoyer la réponse.",
-        variant: "destructive",
-      });
-    }
-  };
-
   const handleCreateComplaint = async () => {
     if (!selectedReview) return;
     
@@ -210,27 +178,6 @@ const AdminReviews = () => {
     }
   };
 
-  const handleFlaggedReview = async (reviewId: string, action: string, reason: string) => {
-    try {
-      await apiClient.handleFlaggedReview(reviewId, { action, reason });
-      toast({
-        title: "Action effectuée",
-        description: `La review a été ${action === "delete" ? "supprimée" : action === "warn" ? "signalée avec avertissement" : "ignorée"}.`,
-      });
-      setReportReason("");
-      setReportAction("ignore");
-      setIsReportDialogOpen(false);
-      fetchReviews();
-    } catch (error) {
-      console.error("Error handling flagged review:", error);
-      toast({
-        title: "Erreur",
-        description: "Impossible d'effectuer cette action.",
-        variant: "destructive",
-      });
-    }
-  };
-
   const getStatusConfig = (status: string, flagged: boolean) => {
     if (flagged) {
       return {
@@ -257,6 +204,12 @@ const AdminReviews = () => {
           label: "Rejetée",
           color: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
           icon: XCircle,
+        };
+      case "verified":
+        return {
+          label: "Vérifiée",
+          color: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400",
+          icon: CheckCircle,
         };
       default:
         return {
@@ -297,6 +250,12 @@ const AdminReviews = () => {
       value: reviews.filter(r => r.flagged).length,
       icon: Flag,
       color: "text-orange-500",
+    },
+    {
+      title: "Vérifiées",
+      value: reviews.filter(r => r.status === "verified").length,
+      icon: CheckCircle,
+      color: "text-blue-500",
     },
   ];
 
@@ -388,6 +347,13 @@ const AdminReviews = () => {
               >
                 Signalées
               </Button>
+              <Button
+                variant={filter === "verified" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setFilter("verified")}
+              >
+                Vérifiées
+              </Button>
             </div>
           </CardContent>
         </Card>
@@ -408,6 +374,7 @@ const AdminReviews = () => {
                   {filter === "approved" && "Aucune review approuvée"}
                   {filter === "rejected" && "Aucune review rejetée"}
                   {filter === "flagged" && "Aucune review signalée"}
+                  {filter === "verified" && "Aucune review vérifiée"}
                 </p>
               </div>
             ) : (
@@ -457,193 +424,11 @@ const AdminReviews = () => {
                                 Pour l'annonce: <span className="font-medium">{review.listing.title}</span>
                               </div>
                             )}
-                            {review.reply && (
-                              <div className="mt-3 p-3 bg-muted rounded-lg">
-                                <div className="flex items-center gap-2 mb-1">
-                                  <Send className="w-4 h-4 text-primary" />
-                                  <span className="text-sm font-medium">Réponse du propriétaire</span>
-                                </div>
-                                <p className="text-sm">{String(review.reply)}</p>
-                              </div>
-                            )}
                           </div>
                         </div>
                       </div>
 
                       <div className="flex flex-wrap gap-2">
-                        {/* Boutons pour reviews en attente */}
-                        {review.status === "pending" && (
-                          <>
-                            <Button
-                              size="sm"
-                              onClick={() => handleApproveReview(review._id)}
-                              className="bg-green-600 hover:bg-green-700"
-                            >
-                              <CheckCircle className="w-4 h-4 mr-1" />
-                              Accepter
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleRejectReview(review._id)}
-                              className="text-red-600 hover:text-red-700"
-                            >
-                              <XCircle className="w-4 h-4 mr-1" />
-                              Rejeter
-                            </Button>
-                          </>
-                        )}
-                        
-                        {/* Boutons pour reviews approuvées (uniquement gris et readonly) */}
-                        {review.status === "approved" && (
-                          <>
-                            <Button
-                              size="sm"
-                              disabled
-                              variant="secondary"
-                              className="opacity-50 cursor-not-allowed"
-                            >
-                              <CheckCircle className="w-4 h-4 mr-1" />
-                              Approuvée
-                            </Button>
-                            <Button
-                              size="sm"
-                              disabled
-                              variant="secondary"
-                              className="opacity-50 cursor-not-allowed"
-                            >
-                              <XCircle className="w-4 h-4 mr-1" />
-                              Rejetée
-                            </Button>
-                          </>
-                        )}
-                        
-                        {/* Boutons pour reviews rejetées (uniquement gris et readonly) */}
-                        {review.status === "rejected" && (
-                          <>
-                            <Button
-                              size="sm"
-                              disabled
-                              variant="secondary"
-                              className="opacity-50 cursor-not-allowed"
-                            >
-                              <CheckCircle className="w-4 h-4 mr-1" />
-                              Approuvée
-                            </Button>
-                            <Button
-                              size="sm"
-                              disabled
-                              variant="secondary"
-                              className="opacity-50 cursor-not-allowed"
-                            >
-                              <XCircle className="w-4 h-4 mr-1" />
-                              Rejetée
-                            </Button>
-                          </>
-                        )}
-                        
-                        <Dialog open={isReplyDialogOpen} onOpenChange={setIsReplyDialogOpen}>
-                          <DialogTrigger asChild>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setSelectedReview(review);
-                                setReplyText("");
-                              }}
-                            >
-                              <Send className="w-4 h-4 mr-1" />
-                              Répondre
-                            </Button>
-                          </DialogTrigger>
-                          <DialogContent>
-                            <DialogHeader>
-                              <DialogTitle>Répondre à la review</DialogTitle>
-                            </DialogHeader>
-                            <div className="space-y-4">
-                              <Textarea
-                                placeholder="Écrivez votre réponse..."
-                                value={replyText}
-                                onChange={(e) => setReplyText(e.target.value)}
-                                rows={4}
-                              />
-                              <div className="flex justify-end gap-2">
-                                <Button
-                                  variant="outline"
-                                  onClick={() => setIsReplyDialogOpen(false)}
-                                >
-                                  Annuler
-                                </Button>
-                                <Button
-                                  onClick={() => selectedReview && handleReplyToReview(selectedReview._id)}
-                                >
-                                  Envoyer
-                                </Button>
-                              </div>
-                            </div>
-                          </DialogContent>
-                        </Dialog>
-
-                        {review.flagged && (
-                          <Dialog open={isReportDialogOpen} onOpenChange={setIsReportDialogOpen}>
-                            <DialogTrigger asChild>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  setSelectedReview(review);
-                                }}
-                                className="text-orange-600 hover:text-orange-700"
-                              >
-                                <AlertTriangle className="w-4 h-4 mr-1" />
-                                Gérer le signalement
-                              </Button>
-                            </DialogTrigger>
-                            <DialogContent>
-                              <DialogHeader>
-                                <DialogTitle>Gérer le signalement</DialogTitle>
-                              </DialogHeader>
-                              <div className="space-y-4">
-                                <div>
-                                  <label className="text-sm font-medium mb-2 block">Action</label>
-                                  <Select value={reportAction} onValueChange={setReportAction}>
-                                    <SelectTrigger>
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectItem value="ignore">Ignorer</SelectItem>
-                                      <SelectItem value="warn">Avertir l'utilisateur</SelectItem>
-                                      <SelectItem value="delete">Supprimer la review</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                                <div>
-                                  <label className="text-sm font-medium mb-2 block">Raison</label>
-                                  <Textarea
-                                    placeholder="Raison de la décision..."
-                                    value={reportReason}
-                                    onChange={(e) => setReportReason(e.target.value)}
-                                    rows={3}
-                                  />
-                                </div>
-                                <div className="flex justify-end gap-2">
-                                  <Button
-                                    variant="outline"
-                                    onClick={() => setIsReportDialogOpen(false)}
-                                  >
-                                    Annuler
-                                  </Button>
-                                  <Button
-                                    onClick={() => selectedReview && handleFlaggedReview(selectedReview._id, reportAction, reportReason)}
-                                  >
-                                    Confirmer
-                                  </Button>
-                                </div>
-                              </div>
-                            </DialogContent>
-                          </Dialog>
-                        )}
-
                         {/* Dialog pour envoyer une réclamation */}
                         <Dialog open={isComplaintDialogOpen} onOpenChange={setIsComplaintDialogOpen}>
                           <DialogTrigger asChild>

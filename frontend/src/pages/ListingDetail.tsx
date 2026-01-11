@@ -578,7 +578,15 @@ const ListingDetail = () => {
                       </div>
                       <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
                         <p className="text-sm text-yellow-800">
-                          Votre réservation est en attente de validation par le loueur.
+                          {pendingReservation?.status === 'pending' && 
+                            "Votre réservation est en attente de validation par l'administrateur."
+                          }
+                          {pendingReservation?.status === 'approved' && 
+                            "Votre réservation a été approuvée par l'administrateur. En attente de confirmation par le loueur."
+                          }
+                          {pendingReservation?.status === 'confirmed' && 
+                            "Réservation confirmée ! Vous pouvez maintenant contacter le loueur."
+                          }
                         </p>
                       </div>
                     </div>
@@ -667,7 +675,7 @@ const ListingDetail = () => {
               )}
               </div>
 
-              {/* Phone Number Card - Only visible if reservation approved */}
+              {/* Phone Number Card - Only visible if reservation confirmed by owner */}
               {showPhone ? (
                 <div className="bg-card rounded-2xl border border-border p-6">
                   <div className="flex items-center gap-3 p-4 bg-muted/50 rounded-lg">
@@ -676,10 +684,10 @@ const ListingDetail = () => {
                     </div>
                     <div>
                       <p className="text-sm text-muted-foreground mb-1">
-                        Téléphone
+                        Téléphone du loueur
                       </p>
                       <p className="font-semibold text-lg text-foreground">
-                        {"Non disponible"}
+                        {listing?.owner?.phoneNumber || "Non disponible"}
                       </p>
                     </div>
                   </div>

@@ -119,7 +119,7 @@ const MyRentals = () => {
     return allReservations.filter((reservation) => {
       const matchesSearch =
         !searchQuery ||
-        reservation.listing.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (reservation.listing?.title && reservation.listing.title.toLowerCase().includes(searchQuery.toLowerCase())) ||
         `${reservation.owner.firstName} ${reservation.owner.lastName}`.toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchesStatus =
@@ -297,6 +297,11 @@ const MyRentals = () => {
               }`}
             >
               {paginatedReservations.map((reservation) => {
+                // Vérifications de sécurité pour éviter les erreurs null/undefined
+                if (!reservation || !reservation._id) {
+                  return null;
+                }
+                
                 const statusConfig = getStatusConfig(reservation.status);
                 const StatusIcon = statusConfig.icon;
                 const canSeePhone = reservation.status === "approved";
@@ -309,7 +314,7 @@ const MyRentals = () => {
                     }`}
                   >
                     <Link
-                      to={`/annonce/${reservation.listing._id}`}
+                      to={reservation.listing?._id ? `/annonce/${reservation.listing._id}` : "#"}
                       className={`relative ${
                         viewMode === "list" ? "w-48 flex-shrink-0" : ""
                       }`}
@@ -320,8 +325,8 @@ const MyRentals = () => {
                         }`}
                       >
                         <img
-                          src={reservation.listing.images[0] || "/placeholder.jpg"}
-                          alt={reservation.listing.title}
+                          src={reservation.listing?.images?.[0] || "/placeholder.jpg"}
+                          alt={reservation.listing?.title || "Annonce"}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                       </div>
@@ -334,9 +339,9 @@ const MyRentals = () => {
                     </Link>
 
                     <div className="p-4 flex-1">
-                      <Link to={`/annonce/${reservation.listing._id}`}>
+                      <Link to={reservation.listing?._id ? `/annonce/${reservation.listing._id}` : "#"}>
                         <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors line-clamp-2 mb-2">
-                          {reservation.listing.title}
+                          {reservation.listing?.title || "Annonce non disponible"}
                         </h3>
                       </Link>
 

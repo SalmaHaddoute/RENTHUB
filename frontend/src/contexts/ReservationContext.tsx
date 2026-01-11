@@ -98,21 +98,21 @@ export const ReservationProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const getReservationsByListing = (listingId: string) => {
-    return reservations.filter((r) => r.listing._id === listingId);
+    return reservations.filter((r) => r.listing && r.listing._id === listingId);
   };
 
   const getReservationsByRenter = (renterId: string) => {
-    return reservations.filter((r) => r.renter._id === renterId);
+    return reservations.filter((r) => r.renter && r.renter._id === renterId);
   };
 
   const getReservationsByOwner = (ownerId: string) => {
-    return reservations.filter((r) => r.owner._id === ownerId);
+    return reservations.filter((r) => r.owner && r.owner._id === ownerId);
   };
 
   const canSeePhone = (listingId: string, userId: string): boolean => {
-    // Check if user has an approved or confirmed reservation for this listing
+    // Check if user has a confirmed reservation for this listing (approved by admin AND confirmed by owner)
     const userReservation = reservations.find(
-      (r) => r.listing._id === listingId && r.renter._id === userId && (r.status === 'approved' || r.status === 'confirmed')
+      (r) => r.listing && r.listing._id === listingId && r.renter && r.renter._id === userId && r.status === 'confirmed'
     );
     return !!userReservation;
   };

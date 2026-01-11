@@ -33,7 +33,7 @@ export interface Review {
   comment: string;
   serviceType: 'location' | 'service' | 'plateforme' | 'autre';
   isApproved: boolean;
-  status?: 'pending' | 'approved' | 'rejected' | 'reported';
+  status?: 'pending' | 'approved' | 'rejected' | 'reported' | 'verified';
   helpful: string[];
   reply?: {
     text: string;
@@ -76,7 +76,7 @@ export interface Complaint {
   reviewId: string;
   userId: string;
   adminId: string;
-  type: 'warning' | 'deletion_notice' | 'content_violation' | 'spam' | 'inappropriate';
+  type: 'contenu_inapproprie' | 'publicité' | 'spam' | 'autre_motif';
   title: string;
   message: string;
   reviewDetails: {
@@ -91,7 +91,7 @@ export interface Complaint {
       _id: string;
     };
   };
-  status: 'pending' | 'read' | 'resolved';
+  status: 'pending' | 'read' | 'verified' | 'resolved';
   read: boolean;
   createdAt: string;
   updatedAt: string;
@@ -443,6 +443,7 @@ class ApiClient {
     title: string;
     comment: string;
     serviceType: string;
+    // listing?: string; // Plus besoin du champ listing
   }): Promise<Review> {
     return this.request<Review>('/reviews', {
       method: 'POST',
@@ -457,6 +458,7 @@ class ApiClient {
     rating?: number;
     sortBy?: string;
     sortOrder?: 'asc' | 'desc';
+    status?: string; // Ajout du paramètre status
   }): Promise<{
     reviews: Review[];
     currentPage: number;
@@ -533,6 +535,18 @@ class ApiClient {
     });
   }
 
+  async updateReview(id: string, reviewData: {
+    rating: number;
+    title: string;
+    comment: string;
+    serviceType: string;
+  }): Promise<Review> {
+    return this.request<Review>(`/reviews/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(reviewData),
+    });
+  }
+
   async markReviewHelpful(id: string): Promise<{ helpful: number; isHelpful: boolean }> {
     return this.request<{ helpful: number; isHelpful: boolean }>(`/reviews/${id}/helpful`, {
       method: 'POST',
@@ -558,7 +572,7 @@ class ApiClient {
 
   async createComplaint(data: {
     reviewId: string;
-    type: 'warning' | 'deletion_notice' | 'content_violation' | 'spam' | 'inappropriate';
+    type: 'contenu_inapproprie' | 'publicité' | 'spam' | 'autre_motif';
     title: string;
     message: string;
   }): Promise<{ message: string; complaint: Complaint }> {
@@ -578,6 +592,12 @@ class ApiClient {
     });
   }
 
+  async markComplaintAsVerified(id: string): Promise<{ message: string }> {
+    return this.request<{ message: string }>(`/complaints/${id}/verified`, {
+      method: 'PUT',
+    });
+  }
+
   async markComplaintAsResolved(id: string): Promise<{ message: string }> {
     return this.request<{ message: string }>(`/complaints/${id}/resolved`, {
       method: 'PUT',
@@ -588,6 +608,7 @@ class ApiClient {
     total: number;
     unread: number;
     read: number;
+    verified: number;
     pending: number;
     resolved: number;
   }> {
@@ -595,6 +616,7 @@ class ApiClient {
       total: number;
       unread: number;
       read: number;
+      verified: number;
       pending: number;
       resolved: number;
     }>('/complaints/stats');

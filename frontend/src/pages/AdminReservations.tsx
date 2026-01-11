@@ -321,18 +321,18 @@ const AdminReservations = () => {
                         <div className="flex gap-4 lg:w-1/3">
                           <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0">
                             <img
-                              src={reservation.listing.images[0] || "/placeholder.jpg"}
-                              alt={reservation.listing.title}
+                              src={reservation.listing?.images?.[0] || "/placeholder.jpg"}
+                              alt={reservation.listing?.title || "Annonce"}
                               className="w-full h-full object-cover"
                             />
                           </div>
                           <div className="flex-1">
                             <h3 className="font-semibold text-lg mb-1">
-                              {reservation.listing.title}
+                              {reservation.listing?.title || "Annonce inconnue"}
                             </h3>
                             <div className="flex items-center gap-1 text-sm text-muted-foreground mb-2">
                               <MapPin className="w-4 h-4" />
-                              {reservation.listing.location}
+                              {reservation.listing?.location || "Lieu inconnu"}
                             </div>
                             <div className="flex items-center gap-4 text-sm">
                               <div className="flex items-center gap-1">
