@@ -11,14 +11,22 @@ import {
   UserPlus,
   Heart,
   LogIn,
-  LogOut,
-  Store,
   Users,
   BarChart3,
   Calendar,
   Star,
   MessageSquare,
   Flag,
+  MapPin,
+  Euro,
+  Store,
+  TrendingUp,
+  FileText,
+  Shield,
+  LogOut,
+  Mic,
+  Trophy,
+  Settings,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -40,44 +48,46 @@ const Header = () => {
   const navLinks = [];
   const mainNavLinks = [];
 
-  // For Loueurs: Add "Mes annonces", "Feedback", "Publier" and "Gestion des locations"
+  // For Loueurs: Add individual advanced features
   if (role === "loueur") {
     navLinks.push(
+      { href: "/gestion-contracts", label: " Contrats", icon: FileText },
+      { href: "/analyse-performance", label: " Performance", icon: BarChart3 },
+      { href: "/gestion-assurances", label: " Assurances", icon: Shield },
       { href: "/mes-annonces", label: "Mes annonces", icon: Store },
       { href: "/feedback", label: "Feedback", icon: MessageSquare },
       { href: "/publier", label: "Publier", icon: Plus },
       { href: "/gestion-locations", label: "Gestion des locations", icon: Calendar }
     );
   } else if (role === "admin") {
-    // For Admins: Add admin navigation links (Dashboard is "/")
+    // For Admins: Add admin navigation links
     navLinks.push(
       { href: "/admin/annonces", label: "Annonces", icon: Package },
       { href: "/admin/utilisateurs", label: "Utilisateurs", icon: Users },
       { href: "/admin/reservations", label: "Réservations", icon: Calendar },
       { href: "/admin/analyses", label: "Analyses", icon: BarChart3 },
-      { href: "/admin/reviews", label: "Reviews", icon: MessageSquare }
+      { href: "/admin/reviews", label: "Reviews", icon: MessageSquare },
+      { href: "/admin/heatmap", label: "Heatmap", icon: MapPin },
+      { href: "/admin/finances", label: "Finances", icon: Euro }
     );
   } else if (role === "locataire") {
-    // For locataire: Show Parcourir in main nav
-    mainNavLinks.push({ href: "/annonces", label: "Parcourir", icon: Search });
-  } else {
-    // For non-authenticated: Show Parcourir
-    mainNavLinks.push({ href: "/annonces", label: "Parcourir", icon: Search });
-  }
-
-  // User links - different for locataire vs loueur/admin
-  const userLinks = [];
-  
-  if (role === "locataire") {
-    // For locataire: Favoris, Mes locations, and Reviews
-    userLinks.push(
-      { href: "/favoris", label: "Mes favoris", icon: Heart },
-      { href: "/mes-locations", label: "Mes locations", icon: Package },
+    // For locataire: Show basic navigation only
+    navLinks.push(
+      { href: "/annonces", label: "Parcourir", icon: Search },
+      { href: "/mes-favoris", label: "Mes favoris", icon: Heart },
+      { href: "/mes-locations", label: "Mes locations", icon: Calendar },
       { href: "/reviews", label: "Reviews", icon: Star },
       { href: "/reclamations", label: "Réclamations", icon: Flag }
     );
+  } else {
+    // For non-authenticated: Show Parcourir
+    navLinks.push(
+      { href: "/annonces", label: "Parcourir", icon: Search }
+    );
   }
-  // Admin has no userLinks
+
+  // User dropdown links (simplified)
+  const userLinks = [];
 
   const handleLogout = () => {
     logout();
@@ -107,20 +117,6 @@ const Header = () => {
 
           {/* Desktop Navigation - Centered */}
           <nav className="hidden lg:flex items-center gap-1 flex-1 justify-center">
-            {mainNavLinks.map((link) => (
-              <Link
-                key={link.href}
-                to={link.href}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  location.pathname === link.href
-                    ? "bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:text-primary hover:bg-primary/5"
-                }`}
-              >
-                <link.icon className="w-4 h-4" />
-                {link.label}
-              </Link>
-            ))}
             {navLinks.map((link) => (
               <Link
                 key={link.href}

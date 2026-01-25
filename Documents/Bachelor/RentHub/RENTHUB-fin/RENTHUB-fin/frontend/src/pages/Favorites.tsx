@@ -33,10 +33,39 @@ const Favorites = () => {
       }
 
       try {
-        const favoritesData = await apiClient.getFavorites();
-        setFavorites(favoritesData);
+        // Récupérer le token depuis l'objet utilisateur stocké
+        const storedUser = localStorage.getItem('renthub_user');
+        const userData = storedUser ? JSON.parse(storedUser) : null;
+        const token = userData?.token;
+        
+        if (!token) {
+          console.error('No token found in stored user data');
+          setFavorites([]);
+          setLoading(false);
+          return;
+        }
+
+        const response = await fetch('http://localhost:5000/api/users/favorites', {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        });
+        
+        if (!response.ok) {
+          if (response.status === 401) {
+            console.error('Unauthorized - Invalid or expired token');
+          } else {
+            console.error(`HTTP error! status: ${response.status}`);
+          }
+          setFavorites([]);
+        } else {
+          const favoritesData = await response.json();
+          setFavorites(Array.isArray(favoritesData) ? favoritesData : []);
+        }
       } catch (error) {
         console.error('Error fetching favorites:', error);
+        setFavorites([]);
         toast({
           title: "Erreur",
           description: "Impossible de charger vos favoris.",
@@ -63,9 +92,38 @@ const Favorites = () => {
 
   const handleRemoveFavorite = async (listingId: string) => {
     try {
-      const response = await apiClient.toggleFavorite(listingId);
+      // Récupérer le token depuis l'objet utilisateur stocké
+      const storedUser = localStorage.getItem('renthub_user');
+      const userData = storedUser ? JSON.parse(storedUser) : null;
+      const token = userData?.token;
       
-      if (!response.isFavorite) {
+      if (!token) {
+        console.error('No token found in stored user data');
+        toast({
+          title: "Erreur d'authentification",
+          description: "Veuillez vous reconnecter",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const response = await fetch('http://localhost:5000/api/users/favorites', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ listingId: listingId })
+      });
+      
+      if (!response.ok) {
+        console.error('Failed to toggle favorite');
+        throw new Error('Impossible de retirer des favoris');
+      }
+      
+      const result = await response.json();
+      
+      if (!result.isFavorite) {
         // Successfully removed from favorites
         setFavorites(favorites.filter(fav => fav._id !== listingId));
         toast({

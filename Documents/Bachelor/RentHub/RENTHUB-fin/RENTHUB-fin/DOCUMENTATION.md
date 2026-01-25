@@ -109,6 +109,19 @@ backend/
 - **Modération** : Suspendre/bannir les utilisateurs
 - **Rôles** : Modifier les rôles des utilisateurs
 
+#### 🗺️ **Analytics avancés**
+- **Heatmap d'utilisation** : Zones géographiques les plus actives avec carte interactive
+- **Rapports automatisés** : Export CSV/Excel hebdomadaire/mensuel
+- **Commissions dues** : Calcul automatique des revenus plateforme
+- **Statistiques en temps réel** : Données récupérées depuis la base de données
+
+#### 💰 **Gestion financière complète**
+- **Facturation** : Création et gestion des factures avec interface complète
+- **Codes promotionnels** : Création, gestion et suppression des coupons
+- **Système de commissions** : Calcul automatique (10% des revenus)
+- **Rapports financiers** : Export CSV des données financières
+- **Tableau de bord** : Vue d'ensemble des revenus et commissions
+
 ---
 
 ### 🏠 **Loueur**
@@ -141,6 +154,11 @@ backend/
 - **Réponse** : Répondre aux reviews publiques
 - **Signalement** : Signaler les reviews abusives
 
+#### 📄 **Services avancés**
+- **Contrat digital** : Signature électronique intégrée
+- **Assurance location** : Option d'assurance intégrée
+- **Analyse de performance** : Comparaison avec la concurrence
+
 ---
 
 ### 🧑 **Locataire**
@@ -166,6 +184,13 @@ backend/
 - **Informations** : Gérer nom, email, téléphone
 - **Photo** : Mettre à jour sa photo de profil
 - **Vérification** : Statut de vérification du compte
+
+#### 🎯 **Fonctionnalités avancées**
+- **Recherche vocale** : Recherche par commande vocale
+- **Recherche géolocalisée** : "Near me now" avec GPS
+- **Assurance intégrée** : Option d'assurance courte durée
+- **Programme fidélité** : Points à chaque réservation
+- **Partage social** : Partager ses locations sur réseaux sociaux
 
 ---
 
@@ -267,6 +292,43 @@ interface Review {
 }
 ```
 
+### **Invoice (Facture)**
+```typescript
+interface Invoice {
+  _id: string;
+  invoiceNumber: string;   // Numéro de facture unique
+  user: {
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  type: 'commission' | 'subscription' | 'penalty' | 'refund';
+  amount: number;          // Montant HT
+  totalAmount: number;     // Montant TTC
+  status: 'paid' | 'pending' | 'overdue';
+  dueDate: Date;           // Date d'échéance
+  createdAt: Date;
+}
+```
+
+### **PromoCode (Code Promotionnel)**
+```typescript
+interface PromoCode {
+  _id: string;
+  code: string;            // Code unique (ex: PROMO2024)
+  description: string;     // Description du code
+  discountType: 'percentage' | 'fixed';
+  discountValue: number;   // Valeur de la réduction
+  minAmount: number;       // Montant minimum d'achat
+  usageLimit: number;      // Limite d'utilisation totale
+  usageCount: number;      // Nombre d'utilisations actuel
+  validFrom: Date;         // Date de début de validité
+  validUntil: Date;        // Date de fin de validité
+  isActive: boolean;       // Statut actif/inactif
+  createdAt: Date;
+}
+```
+
 ---
 
 ## 🔌 API Endpoints
@@ -303,6 +365,25 @@ interface Review {
 - `PUT /api/users/:id` - Modifier un utilisateur
 - `DELETE /api/users/:id` - Supprimer un utilisateur
 
+### **Analytics (Admin)**
+- `GET /api/analytics/commissions` - Statistiques des commissions
+- `GET /api/analytics/heatmap` - Données pour heatmap géographique
+- `GET /api/analytics/regions` - Statistiques par région
+- `GET /api/analytics/reports?type=weekly|monthly&format=csv` - Export rapports
+
+### **Finances (Admin)**
+- `GET /api/invoices` - Lister les factures
+- `POST /api/invoices` - Créer une facture
+- `POST /api/invoices/generate-commissions` - Générer factures de commissions
+- `GET /api/promocodes` - Lister les codes promotionnels
+- `POST /api/promocodes` - Créer un code promotionnel
+- `DELETE /api/promocodes/:id` - Supprimer un code promotionnel
+
+### **Favoris (Utilisateurs)**
+- `GET /api/users/favorites` - Lister les favoris de l'utilisateur
+- `POST /api/users/favorites` - Ajouter/retirer un favori
+- `POST /api/contracts` - Créer un contrat de location
+
 ---
 
 ## 🔒 Sécurité et authentification
@@ -310,22 +391,26 @@ interface Review {
 ### **JWT Token**
 - **Génération** : Token JWT avec userId et rôle
 - **Expiration** : 24h par défaut
-- **Refresh** : Possibilité de rafraîchir le token
+- **Stockage** : Token stocké dans `localStorage` sous la clé `renthub_user`
+- **Récupération** : `JSON.parse(localStorage.getItem('renthub_user'))?.token`
 
 ### **Middleware d'authentification**
 - **Protection** : Toutes les routes API protégées
 - **Validation** : Vérification du token JWT
 - **Chargement** : Chargement automatique de l'utilisateur
+- **Headers** : `Authorization: Bearer ${token}` requis pour toutes les requêtes API
 
 ### **Permissions par rôle**
-- **Admin** : Accès à toutes les routes
-- **Loueur** : Accès à ses annonces et réservations
-- **Locataire** : Accès à ses réservations et reviews
+- **Admin** : Accès à toutes les routes et dashboards
+- **Loueur** : Accès à ses annonces, réservations et contrats
+- **Locataire** : Accès à ses réservations, reviews et favoris
 
 ### **Sécurité des données**
 - **Hashage** : Mot de passe hashé avec bcrypt
 - **Validation** : Validation des entrées utilisateur
 - **Sanitization** : Protection contre XSS et injections
+- **HTTPS** : Communication sécurisée entre frontend et backend
+- **CORS** : Configuration CORS restrictive
 
 ---
 
@@ -362,7 +447,35 @@ CMD ["npm", "start"]
 
 ---
 
-## 📈 Évolutions futures
+## � Mises à jour récentes (Janvier 2026)
+
+### **✅ Corrections critiques**
+- **Authentification API** : Correction des endpoints et tokens JWT
+- **Favoris utilisateurs** : Fonctionnalité complète avec ajout/retrait
+- **Gestion des contrats** : Création et téléchargement des contrats PDF
+- **Heatmap administrateur** : Carte interactive avec données en temps réel
+
+### **🆕 Nouvelles fonctionnalités**
+- **Gestion financière** : Création de factures et codes promotionnels
+- **Analytics avancés** : Heatmap géographique avec listings interactifs
+- **Interface moderne** : UI/UX améliorée avec shadcn/ui
+- **Export de données** : Rapports CSV financiers et analytics
+
+### **🔧 Améliorations techniques**
+- **API unifiée** : Utilisation de fetch natif avec authentification JWT
+- **Gestion d'erreurs** : Validation des réponses HTTP et fallbacks
+- **Performance** : Optimisation des chargements et mise en cache
+- **Sécurité** : Headers complets et validation systématique
+
+### **📊 Pages administrateur fonctionnelles**
+- `/admin/heatmap` - Carte de chaleur interactive
+- `/admin/finances` - Gestion financière complète
+- `/admin/finances-simple` - Interface financière simplifiée
+- `/admin/heatmap-simple` - Heatmap simplifiée
+
+---
+
+## � Évolutions futures
 
 ### **Fonctionnalités prévues**
 - **Paiement en ligne** : Intégration Stripe/PayPal
@@ -386,12 +499,20 @@ CMD ["npm", "start"]
 - **API Docs** : `/api/docs` (Swagger)
 - **Database Schema** : Diagramme des modèles
 - **Frontend Components** : Storybook
+- **Admin Dashboards** : Interfaces complètes fonctionnelles
 
 ### **Support utilisateur**
 - **FAQ** : Questions fréquentes
 - **Tutoriels** : Guides vidéo
 - **Support** : Email et chat en direct
 
+### **Développement**
+- **Frontend** : React + TypeScript + Vite (Port 8084)
+- **Backend** : Node.js + Express + MongoDB (Port 5000)
+- **Authentification** : JWT avec localStorage
+- **UI Framework** : shadcn/ui + TailwindCSS
+
 ---
 
-*Document mis à jour le 11 janvier 2026*
+*Document mis à jour le 14 janvier 2026*
+*Version 2.0 - Corrections API, fonctionnalités financières et analytics complets*

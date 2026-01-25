@@ -62,6 +62,62 @@ const userSchema = mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Listing'
     }],
+    // Loyalty program
+    loyaltyProgram: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'LoyaltyProgram',
+    },
+    // Referral system
+    referralCode: {
+      type: String,
+      unique: true,
+      sparse: true, // Permet plusieurs valeurs null
+    },
+    referredBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    // Location for GPS features
+    location: {
+      type: {
+        type: String,
+        enum: ['Point'],
+        default: 'Point',
+      },
+      coordinates: {
+        type: [Number], // [longitude, latitude]
+        default: [0, 0],
+      },
+      address: String,
+      city: String,
+      country: String,
+    },
+    // Preferences
+    preferences: {
+      notifications: {
+        email: { type: Boolean, default: true },
+        sms: { type: Boolean, default: false },
+        push: { type: Boolean, default: true },
+      },
+      language: {
+        type: String,
+        default: 'fr',
+      },
+      currency: {
+        type: String,
+        default: 'EUR',
+      },
+    },
+    // Insurance preferences
+    insuranceOptIn: {
+      type: Boolean,
+      default: false,
+    },
+    // Voice search enabled
+    voiceSearchEnabled: {
+      type: Boolean,
+      default: true,
+    },
   },
   {
     timestamps: true,

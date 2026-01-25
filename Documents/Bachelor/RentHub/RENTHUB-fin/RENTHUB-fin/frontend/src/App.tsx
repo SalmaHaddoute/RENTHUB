@@ -28,7 +28,7 @@ const ScrollToTop = () => {
 
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
-import Search from "./pages/Search";
+import SearchWithFeatures from "./pages/SearchWithFeatures";
 import ListingDetail from "./pages/ListingDetail";
 import CreateListing from "./pages/CreateListing";
 import Favorites from "./pages/Favorites";
@@ -40,17 +40,27 @@ import HowItWorks from "./pages/HowItWorks";
 import Categories from "./pages/Categories";
 import Reviews from "./pages/Reviews";
 
-import AdminDashboard from "./pages/AdminDashboard";
+import AdminDashboardSimple from "./pages/AdminDashboardSimple";
 import AdminListings from "./pages/AdminListings";
 import AdminUsers from "./pages/AdminUsers";
 import AdminReservations from "./pages/AdminReservations";
 import AdminAnalytics from "./pages/AdminAnalytics";
 import AdminReviews from "./pages/AdminReviews";
+import AdminHeatmapSimple from "./pages/AdminHeatmapSimple";
+import AdminFinancialManagementSimple from "./pages/AdminFinancialManagementSimple";
 import Reclamations from "./pages/Reclamations";
 import Feedback from "./pages/Feedback";
 import CreateComplaint from "./pages/CreateComplaint";
 import LoueurDashboard from "./pages/LoueurDashboard";
 import LocationManagement from "./pages/LocationManagement";
+import LoueurAdvancedServicesSimple from "./pages/LoueurAdvancedServicesSimple";
+import LocataireAdvancedFeaturesSimple from "./pages/LocataireAdvancedFeaturesSimple";
+import GestionContracts from "./pages/GestionContracts";
+import AnalysePerformance from "./pages/AnalysePerformance";
+import GestionAssurances from "./pages/GestionAssurances";
+import RechercheVocale from "./pages/RechercheVocale";
+import RechercheGPS from "./pages/RechercheGPS";
+import ProgrammeFidelite from "./pages/ProgrammeFidelite";
 import SelectRole from "./pages/SelectRole";
 import NotFound from "./pages/NotFound";
 
@@ -136,7 +146,7 @@ const App = () => (
                 </RequireNoRole>
               }
             />
-            <Route path="/annonces" element={<Search />} />
+            <Route path="/annonces" element={<SearchWithFeatures />} />
             <Route path="/annonce/:id" element={<ListingDetail />} />
             <Route
               path="/publier"
@@ -149,7 +159,7 @@ const App = () => (
               }
             />
             <Route
-              path="/favoris"
+              path="/mes-favoris"
               element={
                 <RequireAuth>
                   <RequireRole allowed={["locataire"]}>
@@ -163,32 +173,40 @@ const App = () => (
               path="/mes-locations"
               element={
                 <RequireAuth>
-                  <MyRentals />
+                  <RequireRole allowed={["locataire"]}>
+                    <MyRentals />
+                  </RequireRole>
                 </RequireAuth>
               }
             />
             <Route
               path="/reviews"
               element={
-                <RequireRole allowed={["locataire"]}>
-                  <Reviews />
-                </RequireRole>
+                <RequireAuth>
+                  <RequireRole allowed={["locataire"]}>
+                    <Reviews />
+                  </RequireRole>
+                </RequireAuth>
               }
             />
             <Route
               path="/create-complaint"
               element={
-                <RequireRole allowed={["locataire"]}>
-                  <CreateComplaint />
-                </RequireRole>
+                <RequireAuth>
+                  <RequireRole allowed={["locataire"]}>
+                    <CreateComplaint />
+                  </RequireRole>
+                </RequireAuth>
               }
             />
             <Route
               path="/mes-annonces"
               element={
-                <RequireRole allowed={["loueur", "admin"]}>
-                  <MyListings />
-                </RequireRole>
+                <RequireAuth>
+                  <RequireRole allowed={["loueur", "admin"]}>
+                    <MyListings />
+                  </RequireRole>
+                </RequireAuth>
               }
             />
             <Route
@@ -206,79 +224,179 @@ const App = () => (
               path="/admin"
               element={
                 <RequireRole allowed={["admin"]}>
-                  <AdminDashboard />
+                  <AdminDashboardSimple />
                 </RequireRole>
               }
             />
             <Route
               path="/admin/annonces"
               element={
-                <RequireRole allowed={["admin"]}>
-                  <AdminListings />
-                </RequireRole>
+                <RequireAuth>
+                  <RequireRole allowed={["admin"]}>
+                    <AdminListings />
+                  </RequireRole>
+                </RequireAuth>
               }
             />
             <Route
               path="/admin/utilisateurs"
               element={
-                <RequireRole allowed={["admin"]}>
-                  <AdminUsers />
-                </RequireRole>
+                <RequireAuth>
+                  <RequireRole allowed={["admin"]}>
+                    <AdminUsers />
+                  </RequireRole>
+                </RequireAuth>
               }
             />
             <Route
               path="/admin/reservations"
               element={
-                <RequireRole allowed={["admin"]}>
-                  <AdminReservations />
-                </RequireRole>
+                <RequireAuth>
+                  <RequireRole allowed={["admin"]}>
+                    <AdminReservations />
+                  </RequireRole>
+                </RequireAuth>
               }
             />
             <Route
               path="/admin/analyses"
               element={
-                <RequireRole allowed={["admin"]}>
-                  <AdminAnalytics />
-                </RequireRole>
+                <RequireAuth>
+                  <RequireRole allowed={["admin"]}>
+                    <AdminAnalytics />
+                  </RequireRole>
+                </RequireAuth>
               }
             />
             <Route
               path="/admin/reviews"
               element={
+                <RequireAuth>
+                  <RequireRole allowed={["admin"]}>
+                    <AdminReviews />
+                  </RequireRole>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/admin/heatmap"
+              element={
                 <RequireRole allowed={["admin"]}>
-                  <AdminReviews />
+                  <AdminHeatmapSimple />
                 </RequireRole>
+              }
+            />
+            <Route
+              path="/admin/finances"
+              element={
+                <RequireAuth>
+                  <RequireRole allowed={["admin"]}>
+                    <AdminFinancialManagementSimple />
+                  </RequireRole>
+                </RequireAuth>
               }
             />
             <Route
               path="/reclamations"
               element={
-                <RequireRole allowed={["locataire"]}>
-                  <Reclamations />
-                </RequireRole>
+                <RequireAuth>
+                  <RequireRole allowed={["locataire"]}>
+                    <Reclamations />
+                  </RequireRole>
+                </RequireAuth>
               }
             />
             <Route
               path="/feedback"
               element={
-                <RequireRole allowed={["loueur"]}>
-                  <Feedback />
-                </RequireRole>
+                <RequireAuth>
+                  <RequireRole allowed={["loueur"]}>
+                    <Feedback />
+                  </RequireRole>
+                </RequireAuth>
               }
             />
             <Route
               path="/tableau-de-bord"
               element={
-                <RequireRole allowed={["loueur"]}>
-                  <LoueurDashboard />
-                </RequireRole>
+                <RequireAuth>
+                  <RequireRole allowed={["loueur"]}>
+                    <LoueurDashboard />
+                  </RequireRole>
+                </RequireAuth>
               }
             />
             <Route
               path="/gestion-locations"
               element={
+                <RequireAuth>
+                  <RequireRole allowed={["loueur"]}>
+                    <LocationManagement />
+                  </RequireRole>
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/services-avances"
+              element={
                 <RequireRole allowed={["loueur"]}>
-                  <LocationManagement />
+                  <LoueurAdvancedServicesSimple />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/gestion-contracts"
+              element={
+                <RequireRole allowed={["loueur"]}>
+                  <GestionContracts />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/analyse-performance"
+              element={
+                <RequireRole allowed={["loueur"]}>
+                  <AnalysePerformance />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/gestion-assurances"
+              element={
+                <RequireRole allowed={["loueur"]}>
+                  <GestionAssurances />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/fonctionnalites-avancees"
+              element={
+                <RequireRole allowed={["locataire"]}>
+                  <LocataireAdvancedFeaturesSimple />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/recherche-vocale"
+              element={
+                <RequireRole allowed={["locataire"]}>
+                  <RechercheVocale />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/recherche-gps"
+              element={
+                <RequireRole allowed={["locataire"]}>
+                  <RechercheGPS />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/programme-fidelite"
+              element={
+                <RequireRole allowed={["locataire"]}>
+                  <ProgrammeFidelite />
                 </RequireRole>
               }
             />

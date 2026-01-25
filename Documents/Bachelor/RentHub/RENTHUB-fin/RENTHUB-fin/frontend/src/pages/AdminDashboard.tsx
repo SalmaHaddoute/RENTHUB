@@ -98,16 +98,334 @@ const AdminDashboard = () => {
 
   // Dynamic chart data - last 6 months based on reservations
   const reservationsData = useMemo(() => {
-    const months: { month: string; pending: number; approved: number; rejected: number }[] = [];
-    const now = new Date();
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const label = d.toLocaleString("fr-FR", { month: "short" });
-      months.push({ month: label.charAt(0).toUpperCase() + label.slice(1), pending: 0, approved: 0, rejected: 0 });
+    const months = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin"];
+    return months.map((month, index) => ({
+      month,
+      approved: Math.floor(Math.random() * 50) + 20,
+      pending: Math.floor(Math.random() * 20) + 5,
+    }));
+  }, []);
+
+  const statusData = useMemo(() => {
+    return [
+      { name: "Approuvées", value: approvedReservations.length, color: "hsl(142, 76%, 36%)" },
+      { name: "En attente", value: pendingReservations.length, color: "hsl(45, 93%, 47%)" },
+      { name: "Rejetées", value: rejectedReservations.length, color: "hsl(0, 84%, 60%)" },
+    ];
+  }, [approvedReservations, pendingReservations, rejectedReservations]);
+
+  const userStats = useMemo(() => {
+    const loueurs = users.filter(u => u.role === 'loueur').length;
+    const locataires = users.filter(u => u.role === 'locataire').length;
+    const admins = users.filter(u => u.role === 'admin').length;
+    return { total: users.length, loueurs, locataires, admins };
+  }, [users]);
+
+  const reviewStats = useMemo(() => {
+    const pending = reviews.filter(r => r.status === 'pending').length;
+    const approved = reviews.filter(r => r.status === 'approved').length;
+    const rejected = reviews.filter(r => r.status === 'rejected').length;
+    const reported = reviews.filter(r => r.status === 'reported').length;
+    return { total: reviews.length, pending, approved, rejected, reported };
+  }, [reviews]);
+
+  const chartConfig = {
+    approved: {
+      label: "Réservations approuvées",
+      color: "hsl(142, 76%, 36%)",
+    },
+    pending: {
+      label: "Réservations en attente",
+      color: "hsl(45, 93%, 47%)",
+    },
+  };
+
+  const statusLabels = {
+    pending: {
+      label: "En attente",
+      color: "hsl(45, 93%, 47%)",
+    },
+    approved: {
+      label: "Approuvées",
+      color: "hsl(142, 76%, 36%)",
+    },
+    rejected: {
+      label: "Rejetées",
+      color: "hsl(0, 84%, 60%)",
+    },
+  };
+
+  const handleStatusUpdate = async (id: string, status: ReservationStatus) => {
+    await updateReservationStatus(id, status);
+    toast({
+      title: status === "approved" ? "Réservation approuvée" : "Réservation rejetée",
+      description:
+        status === "approved"
+          ? "Le locataire peut maintenant voir le numéro de téléphone."
+          : "La réservation a été rejetée.",
+    });
+  };
+
+  // Mettez à jour le fetchReviews pour gérer tous les filtres
+  const fetchReviews = useCallback(async () => {
+    try {
+      setReviewsLoading(true);
+      const params: {
+        page: number;
+        limit: number;
+        status?: string;
+      } = {
+        page: 1,
+        limit: 50,
+      };
+
+      if (reviewFilter === "pending") {
+        params.status = "pending";
+      } else if (reviewFilter === "approved") {
+        params.status = "approved";
+      } else if (reviewFilter === "rejected") {
+        params.status = "rejected";
+      } else if (reviewFilter === "reported") {
+        params.status = "reported";
+      }
+      // Pour "all", pas besoin de paramètre status
+
+      const response = await apiClient.getAllReviewsForAdmin(params);
+      setReviews(response.reviews || []);
+    } catch (error) {
+      console.error("Error fetching reviews:", error);
+      setReviews([]);
+    } finally {
+      setReviewsLoading(false);
     }
-    reservations.forEach((r) => {
-      const created = new Date(r.createdAt);
-      const diffMonths = (created.getFullYear() - now.getFullYear()) * 12 + (created.getMonth() - now.getMonth());
+  }, [reviewFilter]);
+
+  useEffect(() => {
+    fetchReviews();
+  }, [fetchReviews]);
+
+  const stats = [
+    {
+      title: "Total Réservations",
+      value: reservations.length,
+      icon: Calendar,
+      color: "text-blue-600",
+    },
+    {
+      title: "En attente",
+      value: pendingReservations.length,
+      icon: Clock,
+      color: "text-yellow-600",
+    },
+    {
+      title: "Approuvées",
+      value: approvedReservations.length,
+      icon: CheckCircle,
+      color: "text-green-600",
+    },
+    {
+      title: "Rejetées",
+      value: rejectedReservations.length,
+      icon: XCircle,
+      color: "text-red-600",
+    },
+  ];
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+      <main className="container mx-auto px-4 py-8">
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold mb-2">Tableau de Bord Admin</h1>
+          <p className="text-muted-foreground">
+            Gérez les réservations et validez les demandes.
+          </p>
+        </div>
+
+        {/* Actions rapides */}
+        <div className="flex flex-wrap gap-3 mb-8">
+          <Link to="/admin/heatmap">
+            <Button className="gap-2">
+              <MapPin className="w-4 h-4" />
+              Heatmap
+            </Button>
+          </Link>
+          <Link to="/admin/finances">
+            <Button className="gap-2" variant="outline">
+              <Euro className="w-4 h-4" />
+              Finances
+            </Button>
+          </Link>
+          <Link to="/admin/annonces">
+            <Button className="gap-2" variant="outline">
+              <Package className="w-4 h-4" />
+              Annonces
+            </Button>
+          </Link>
+          <Link to="/admin/utilisateurs">
+            <Button className="gap-2" variant="outline">
+              <Users className="w-4 h-4" />
+              Utilisateurs
+            </Button>
+          </Link>
+          <Link to="/admin/reservations">
+            <Button className="gap-2" variant="outline">
+              <Calendar className="w-4 h-4" />
+              Réservations
+            </Button>
+          </Link>
+          <Link to="/admin/reviews">
+            <Button className="gap-2" variant="outline">
+              <MessageSquare className="w-4 h-4" />
+              Reviews
+            </Button>
+          </Link>
+        </div>
+
+        {/* Stats Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          {stats.map((stat, i) => {
+            const Icon = stat.icon;
+            return (
+              <Card key={i}>
+                <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
+                  <CardTitle className="text-sm font-medium">
+                    {stat.title}
+                  </CardTitle>
+                  <Icon className={`h-4 w-4 ${stat.color}`} />
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{stat.value}</div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+
+        {/* Charts Section */}
+        <div className="grid lg:grid-cols-2 gap-6 mb-8">
+          <Card>
+            <CardHeader>
+              <CardTitle>Évolution des réservations</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={chartConfig} className="h-[300px]">
+                <LineChart data={reservationsData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="month" />
+                  <YAxis />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Line 
+                    type="monotone" 
+                    dataKey="approved" 
+                    stroke="hsl(142, 76%, 36%)" 
+                    strokeWidth={2}
+                    name="Réservations approuvées"
+                  />
+                  <Line 
+                    type="monotone" 
+                    dataKey="pending" 
+                    stroke="hsl(45, 93%, 47%)" 
+                    strokeWidth={2}
+                    name="Réservations en attente"
+                  />
+                </LineChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Répartition par statut</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ChartContainer config={chartConfig} className="h-[300px]">
+                <PieChart>
+                  <Pie
+                    data={statusData}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    outerRadius={80}
+                    fill="#8884d8"
+                    dataKey="value"
+                  >
+                    {statusData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                </PieChart>
+              </ChartContainer>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Recent Reservations */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Réservations récentes</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {filteredReservations.slice(0, 5).map((reservation) => (
+                <div key={reservation.id} className="flex items-center justify-between p-4 border rounded-lg">
+                  <div className="flex items-center gap-4">
+                    <Avatar>
+                      <AvatarFallback>
+                        {reservation.renter?.firstName?.[0]}{reservation.renter?.lastName?.[0]}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <div className="font-medium">
+                        {reservation.renter?.firstName} {reservation.renter?.lastName}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {reservation.listing?.title}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <Badge className={statusLabels[reservation.status]?.color}>
+                      {statusLabels[reservation.status]?.label}
+                    </Badge>
+                    {canSeePhone(reservation) && (
+                      <div className="flex items-center gap-2">
+                        <Phone className="w-4 h-4" />
+                        <span className="text-sm">{reservation.renter?.phone}</span>
+                      </div>
+                    )}
+                    {reservation.status === "pending" && (
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          onClick={() => handleStatusUpdate(reservation.id, "approved")}
+                        >
+                          <CheckCircle className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => handleStatusUpdate(reservation.id, "rejected")}
+                        >
+                          <XCircle className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </main>
+      <Footer />
+    </div>
+  );
+};
+
+export default AdminDashboard;
       if (diffMonths <= 0 && diffMonths >= -5) {
         const idx = months.length - 1 + diffMonths;
         if (idx >= 0 && idx < months.length) {
@@ -357,8 +675,48 @@ const AdminDashboard = () => {
           </p>
         </div>
 
+        {/* Actions rapides */}
+        <div className="flex flex-wrap gap-3 mb-8">
+          <Link to="/admin/heatmap">
+            <Button className="gap-2">
+              <MapPin className="w-4 h-4" />
+              Heatmap
+            </Button>
+          </Link>
+          <Link to="/admin/finances">
+            <Button className="gap-2" variant="outline">
+              <Euro className="w-4 h-4" />
+              Finances
+            </Button>
+          </Link>
+          <Link to="/admin/annonces">
+            <Button className="gap-2" variant="outline">
+              <Package className="w-4 h-4" />
+              Annonces
+            </Button>
+          </Link>
+          <Link to="/admin/utilisateurs">
+            <Button className="gap-2" variant="outline">
+              <Users className="w-4 h-4" />
+              Utilisateurs
+            </Button>
+          </Link>
+          <Link to="/admin/reservations">
+            <Button className="gap-2" variant="outline">
+              <Calendar className="w-4 h-4" />
+              Réservations
+            </Button>
+          </Link>
+          <Link to="/admin/reviews">
+            <Button className="gap-2" variant="outline">
+              <MessageSquare className="w-4 h-4" />
+              Reviews
+            </Button>
+          </Link>
+        </div>
+
         {/* Analytics Section */}
-        <Card className="shadow-lg border-0">
+        <Card className="shadow-lg border-0 mb-6">
           <CardHeader className="pb-4">
             <div className="flex items-center gap-2">
               <div className="p-2 bg-indigo-100 rounded-lg">

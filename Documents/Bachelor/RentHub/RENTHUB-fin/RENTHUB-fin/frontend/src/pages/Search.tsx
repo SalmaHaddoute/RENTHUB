@@ -353,7 +353,7 @@ const Search = () => {
       <Header />
 
       {/* Search Header */}
-      <div className="bg-card border-b border-border sticky top-16 lg:top-20 z-20 shadow-sm backdrop-blur-md bg-card/95">
+      <div className="bg-card/95 p-6 rounded-lg shadow-sm sticky top-16 lg:top-20 z-20 backdrop-blur-md">
         <div className="container mx-auto px-4 pt-6 pb-2">
           <div className="flex flex-col md:flex-row gap-4 mb-6">
             <div className="flex-1 relative group">

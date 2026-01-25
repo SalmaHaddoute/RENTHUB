@@ -90,26 +90,55 @@ const ListingDetail = () => {
     console.log('Listing:', listing);
     
     if (!user) {
-      console.log('ERROR: No user connected');
       toast({
-        title: "Erreur",
-        description: "Vous devez être connecté pour ajouter aux favoris.",
+        title: "Connexion requise",
+        description: "Vous devez être connecté pour ajouter des favoris.",
         variant: "destructive",
       });
       return;
     }
 
-    if (!listing?._id) {
-      console.log('ERROR: No listing ID available');
+    if (!listing) {
+      console.error('No listing data available');
       return;
     }
 
     try {
-      console.log('Frontend: Toggling favorite for listing:', listing._id);
-      const response = await apiClient.toggleFavorite(listing._id);
-      console.log('Frontend: Toggle response:', response);
+      // Récupérer le token depuis l'objet utilisateur stocké
+      const storedUser = localStorage.getItem('renthub_user');
+      const userData = storedUser ? JSON.parse(storedUser) : null;
+      const token = userData?.token;
       
-      setIsFavorite(response.isFavorite);
+      if (!token) {
+        console.error('No token found in stored user data');
+        toast({
+          title: "Erreur d'authentification",
+          description: "Veuillez vous reconnecter",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      console.log('Frontend: Toggling favorite for listing:', listing._id);
+      
+      const response = await fetch('http://localhost:5000/api/users/favorites', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ listingId: listing._id })
+      });
+      
+      if (!response.ok) {
+        console.error('Failed to toggle favorite');
+        throw new Error('Impossible de modifier les favoris');
+      }
+      
+      const result = await response.json();
+      console.log('Frontend: Toggle response:', result);
+      
+      setIsFavorite(result.isFavorite);
       
       // Update favorites in the Favorites page context if needed
       if (window.location.pathname === '/favoris') {
@@ -118,8 +147,8 @@ const ListingDetail = () => {
       }
       
       toast({
-        title: response.isFavorite ? "Ajouté aux favoris" : "Retiré des favoris",
-        description: response.isFavorite 
+        title: result.isFavorite ? "Ajouté aux favoris" : "Retiré des favoris",
+        description: result.isFavorite 
           ? "L'annonce a été ajoutée à vos favoris." 
           : "L'annonce a été retirée de vos favoris.",
       });

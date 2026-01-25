@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { DollarSign, Package, Star, Calendar, MapPin, Euro, Phone, TrendingUp, BarChart3, Clock, CheckCircle, XCircle, MessageSquare, ArrowRight } from "lucide-react";
+import { DollarSign, Package, Star, Calendar, MapPin, Euro, Phone, TrendingUp, BarChart3, Clock, CheckCircle, XCircle, MessageSquare, ArrowRight, FileText, Shield } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useReservations, type ReservationStatus } from "@/contexts/ReservationContext";
@@ -198,7 +198,25 @@ const LoueurDashboard = () => {
               Gérez vos annonces et suivez vos performances.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
+            <Link to="/gestion-contracts">
+              <Button className="gap-2">
+                <FileText className="w-4 h-4" />
+                Gestion Contrats
+              </Button>
+            </Link>
+            <Link to="/analyse-performance">
+              <Button className="gap-2" variant="outline">
+                <BarChart3 className="w-4 h-4" />
+                Analyse Performance
+              </Button>
+            </Link>
+            <Link to="/gestion-assurances">
+              <Button className="gap-2" variant="outline">
+                <Shield className="w-4 h-4" />
+                Gestion Assurances
+              </Button>
+            </Link>
             <Link to="/feedback">
               <Button size="lg" className="gap-2">
                 <MessageSquare className="w-5 h-5" />

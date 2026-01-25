@@ -9,6 +9,13 @@ const reservationRoutes = require('./routes/reservationRoutes');
 const reviewRoutes = require('./routes/reviewRoutes');
 const adminMessageRoutes = require('./routes/adminMessageRoutes');
 const complaintRoutes = require('./routes/complaintRoutes');
+const analyticsRoutes = require('./routes/analyticsRoutes');
+const promoCodeRoutes = require('./routes/promoCodeRoutes');
+const referralRoutes = require('./routes/referralRoutes');
+const invoiceRoutes = require('./routes/invoiceRoutes');
+const digitalContractRoutes = require('./routes/digitalContractRoutes');
+const insuranceRoutes = require('./routes/insuranceRoutes');
+const loyaltyRoutes = require('./routes/loyaltyRoutes');
 
 // Load env vars
 dotenv.config();
@@ -35,6 +42,13 @@ app.use('/api/reservations', reservationRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/admin', adminMessageRoutes);
 app.use('/api/complaints', complaintRoutes);
+app.use('/api/analytics', analyticsRoutes);
+app.use('/api/promocodes', promoCodeRoutes);
+app.use('/api/referrals', referralRoutes);
+app.use('/api/invoices', invoiceRoutes);
+app.use('/api/contracts', digitalContractRoutes);
+app.use('/api/insurance', insuranceRoutes);
+app.use('/api/loyalty', loyaltyRoutes);
 
 // Error Middleware
 app.use(notFound);

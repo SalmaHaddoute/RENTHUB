@@ -43,6 +43,35 @@ const reservationSchema = mongoose.Schema(
       enum: ['pending', 'paid', 'refunded'],
       default: 'pending',
     },
+    // Insurance and contract
+    insurance: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Insurance',
+    },
+    digitalContract: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'DigitalContract',
+    },
+    // Performance tracking
+    performanceMetrics: {
+      responseTime: Number, // in hours
+      bookingToStart: Number, // days between booking and start
+      totalCommunication: Number, // number of messages
+    },
+    // Loyalty points earned
+    loyaltyPointsEarned: {
+      type: Number,
+      default: 0,
+    },
+    // Promo code used
+    promoCode: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'PromoCode',
+    },
+    discountApplied: {
+      type: Number,
+      default: 0,
+    },
   },
   {
     timestamps: true,
